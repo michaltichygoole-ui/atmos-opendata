@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Atmos OpenData is a transparent weather data catalog. Explore providers, models, licenses and live service checks.">
+<meta name="theme-color" content="#111920">
+<title>Atmos OpenData — Open Weather Intelligence Infrastructure</title>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Atmos OpenData","description":"An open catalog of weather data sources, models and service status."}</script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav aria-label="Main"><a class="brand" href="#"><span aria-hidden="true">◉</span> Atmos <strong>OpenData</strong></a><div class="links"><a href="#sources" data-t="sources">Sources</a><a href="#models" data-t="models">Models</a><a href="#api" data-t="api">API</a><a href="#status" data-t="status">Status</a></div><button id="language" type="button" lang="cs">Čeština</button></nav></header>
+<main id="main">
+<section class="hero"><p class="eyebrow">OPEN WEATHER INTELLIGENCE INFRASTRUCTURE</p><h1 data-t="title">Weather belongs<br>to everyone.</h1><p class="intro" data-t="intro">Explore forecast providers, understand where their data comes from, and see which services are reachable.</p><div class="actions"><a class="primary" href="#sources" data-t="explore">Explore sources</a><a class="secondary" href="api/v1/manifest.json" data-t="manifest">API manifest ↗</a></div></section>
+<section id="status"><div class="heading"><h2 data-t="status">Status</h2><p id="freshness" role="status" data-t="loading">Loading catalog…</p></div><dl class="stats"><div><dt data-t="registered">Registered sources</dt><dd id="total">—</dd></div><div><dt data-t="operational">Operational sources</dt><dd id="up">—</dd></div><div><dt data-t="activeModels">Available named models</dt><dd id="model-count">—</dd></div></dl></section>
+<section id="sources"><h2 data-t="sources">Sources</h2><label for="filter" data-t="search">Filter by name, provider, or coverage</label><input id="filter" type="search" autocomplete="off"><div id="catalog" class="cards"></div><p id="empty" hidden data-t="empty">No sources match the filter.</p></section>
+<section id="models"><h2 data-t="models">Models</h2><ul id="models-list"></ul></section>
+<section id="api"><h2 data-t="api">API</h2><p data-t="static">Use the versioned JSON files for discovery, attribution and status. Request point forecasts directly from the source provider.</p><ul id="endpoints" class="files"></ul><a href="docs/integration.md" data-t="developers">Developer documentation</a></section>
+<section id="about"><h2 data-t="about">About Atmos</h2><p data-t="aboutText">Atmos is a Flutter weather app. Its separate OpenData catalog describes data products, terms, coverage and service availability.</p></section>
+</main>
+<footer><a href="DATA_LICENSES.md" data-t="licenses">Data licenses</a><a href="PRIVACY.md" data-t="privacy">Privacy</a><a href="CHANGELOG.md" data-t="changelog">Changelog</a><a id="repository" hidden>GitHub</a></footer>
+</body></html>
