@@ -17,7 +17,17 @@ Open the root URL on port 3000. No third-party packages are required. Pass `--pr
 
 ## GitHub Pages
 
-Create an empty public repository named `atmos-opendata` on an account with repository creation rights. Push this project to its `main` branch, then select **Settings → Pages → Build and deployment → GitHub Actions**. Run **Publish catalog and check source health** from the Actions tab. The deployment job reports the actual Pages URL. Open it and verify `api/v1/manifest.json`, `health.json` and `configuration.json`. Use the real configuration URL when building the private app. Keep the two repositories separate.
+Extract the OpenData archive in its own directory. Verify that the intended owner does not already have an unrelated repository named `atmos-opendata`. With GitHub CLI authenticated to an account with repository creation rights, run these commands from the extracted OpenData directory.
+
+```sh
+git init -b main
+git add .
+git commit -m "Publish Atmos OpenData"
+gh repo create atmos-opendata --public --source . --remote origin --push \
+  --description "Open, transparent and sustainable weather data infrastructure powering the Atmos weather application."
+```
+
+For an organization, use `OWNER/atmos-opendata` in the last command. Then select **Settings → Pages → Build and deployment → GitHub Actions**. Run **Publish catalog and check source health** from the Actions tab. The deployment job reports the actual Pages URL. Open it and verify `api/v1/manifest.json`, `api/v1/health.json` and `api/v1/configuration.json`. Use the real configuration URL when building the private app.
 
 The publication job runs twice daily, on main pushes and on demand. A deployment error leaves the previous deployment in place. A failed provider probe preserves its last recorded success when the previous health file is retrievable. Checks older than 36 hours appear expired in the portal.
 
