@@ -32,3 +32,15 @@ For an organization, use `OWNER/atmos-opendata` in the last command. Then select
 The publication job runs twice daily, on main pushes and on demand. A deployment error leaves the previous deployment in place. A failed provider probe preserves its last recorded success when the previous health file is retrievable. Checks older than 36 hours appear expired in the portal.
 
 [Integration](docs/integration.md) · [Data licenses](DATA_LICENSES.md) · [Attribution](ATTRIBUTION.md) · [Security](SECURITY.md)
+
+## Atmos Earth
+
+The map lives at [`/pocasi/`](https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/). It displays a bounded snapshot of four global GFS forecast steps and a separate Open-Meteo point forecast.
+
+```sh
+python3 scripts/build.py
+python3 -m http.server 3000 --directory dist
+node --test tests/earth.test.mjs
+```
+
+See [architecture](docs/ARCHITECTURE.md), [data sources](docs/DATA_SOURCES.md), [operating limits](docs/OPERATING_LIMITS.md) and [Flutter integration](docs/FLUTTER_INTEGRATION.md).
