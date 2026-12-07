@@ -12,3 +12,5 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
       - run: python3 scripts/build.py
       - run: node --check website/app.js
+      - run: node --test tests/earth.test.mjs
+      - run: node --check website/pocasi/earth.mjs && node --check website/pocasi/weather.js && node --check website/pocasi/sw.js

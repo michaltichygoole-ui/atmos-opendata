@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "model": "NOAA GFS",
+  "run": "2026-12-07T12:00:00+00:00",
+  "resolution": 1,
+  "width": 360,
+  "height": 181,
+  "intervalHours": 6,
+  "frames": [
+    {
+      "file": "gfs-2026120712-006-1c3e8e66e30b.bin",
+      "valid": "2026-12-07T18:00:00+00:00",
+      "hour": 6,
+      "bytes": 521280,
+      "sha256": "1c3e8e66e30be7719f42599e640bc5791fb1dab945e393a3f06d9782550c58f6",
+      "source": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261207/12/atmos/gfs.t12z.pgrb2.1p00.f006"
+    },
+    {
+      "file": "gfs-2026120712-012-420f82213484.bin",
+      "valid": "2026-12-08T00:00:00+00:00",
+      "hour": 12,
+      "bytes": 521280,
+      "sha256": "420f8221348458e69c7c240473b228f548493ec642787be1240a63a2ff13d0a6",
+      "source": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261207/12/atmos/gfs.t12z.pgrb2.1p00.f012"
+    },
+    {
+      "file": "gfs-2026120712-018-b0c4eba8e90d.bin",
+      "valid": "2026-12-08T06:00:00+00:00",
+      "hour": 18,
+      "bytes": 521280,
+      "sha256": "b0c4eba8e90d788eb49e7da26081a170130051506bf68652b0fe82cd222d8299",
+      "source": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261207/12/atmos/gfs.t12z.pgrb2.1p00.f018"
+    },
+    {
+      "file": "gfs-2026120712-024-e1d587601c06.bin",
+      "valid": "2026-12-08T12:00:00+00:00",
+      "hour": 24,
+      "bytes": 521280,
+      "sha256": "e1d587601c063ac5b78c76ab985d3e0f42afac5e1958b452014f7edb66a55f1b",
+      "source": "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261207/12/atmos/gfs.t12z.pgrb2.1p00.f024"
+    }
+  ]
+}
