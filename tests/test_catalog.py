@@ -29,6 +29,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_build(self):
         rows = [build.health(s, None, {}, build.CREATED) for s in self.sources]
+        next(row for row in rows if row['id'] == 'open-meteo')['status'] = 'unavailable'
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             build.publish(output, self.sources, rows, build.CREATED, 'https://example.org/project')
@@ -38,6 +39,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(json.loads((api / endpoint).read_text())['schemaVersion'], 1)
             config = json.loads((api / 'configuration.json').read_text())
             self.assertCountEqual(config['providerOrder'], build.ROUTES.values())
+            self.assertEqual(config['providerOrder'][-1], 'openMeteo')
             self.assertIn('https://example.org/project/sitemap.xml', (output / 'robots.txt').read_text())
 
 if __name__ == '__main__':

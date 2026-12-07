@@ -11,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BODY = 2 * 1024 * 1024
-ROUTES = {'met-norway': 'metNorway', 'noaa-nws': 'noaaNws',
-          'open-meteo': 'openMeteo', 'dwd-icon-hosted': 'dwdIcon'}
+ROUTES = {'open-meteo': 'openMeteo', 'met-norway': 'metNorway',
+          'dwd-icon-hosted': 'dwdIcon', 'noaa-nws': 'noaaNws'}
 FILES = ('sources', 'models', 'capabilities', 'health', 'attribution', 'configuration')
 CREATED = '2026-12-07T00:00:00Z'
 
@@ -91,6 +91,10 @@ def publish(output, sources, health_rows, now, base_url):
     api = output / 'api/v1'
     api.mkdir(parents=True, exist_ok=True)
     active = [source for source in sources if source['enabled']]
+    statuses = {row['id']: row['status'] for row in health_rows}
+    active_ids = {source['id'] for source in active}
+    ordering = [identifier for identifier in ROUTES if identifier in active_ids]
+    ordering.sort(key=lambda identifier: statuses.get(identifier) == 'unavailable')
     values = {
         'manifest': {'endpoints': {name: name + '.json' for name in FILES}},
         'sources': {'items': [{k: v for k, v in s.items() if k != 'probe'} for s in sources]},
@@ -101,7 +105,7 @@ def publish(output, sources, health_rows, now, base_url):
         'health': {'items': health_rows, 'staleAfterHours': 36},
         'attribution': {'items': [{'sourceId': s['id'], 'license': s['license'],
                                    'credit': s['attribution'], 'terms': s['terms']} for s in active]},
-        'configuration': {'minClientSchema': 1, 'providerOrder': [ROUTES[s['id']] for s in active]},
+        'configuration': {'minClientSchema': 1, 'providerOrder': [ROUTES[identifier] for identifier in ordering]},
     }
     for name, value in values.items():
         document = dict(schemaVersion=1, createdAt=CREATED, updatedAt=now,
