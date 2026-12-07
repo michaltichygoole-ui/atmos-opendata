@@ -37,8 +37,9 @@ jobs:
           node --check dist/app.js
       - name: Refresh bounded global forecast
         run: |
-          python3 -m pip install -r scripts/requirements-gfs.txt
-          python3 scripts/refresh_gfs.py --out dist/pocasi/data
+          python3 -m venv "$RUNNER_TEMP/atmos-gfs"
+          "$RUNNER_TEMP/atmos-gfs/bin/python" -m pip install -r scripts/requirements-gfs.txt
+          "$RUNNER_TEMP/atmos-gfs/bin/python" scripts/refresh_gfs.py --out dist/pocasi/data
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
