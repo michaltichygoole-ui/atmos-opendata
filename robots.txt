@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://michaltichygoole-ui.github.io/atmos-opendata/sitemap.xml

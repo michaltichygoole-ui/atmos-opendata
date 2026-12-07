@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T00:00:00Z",
+  "updatedAt": "2026-12-07T20:09:21Z",
+  "provenance": "Atmos OpenData source registry",
+  "status": "published",
+  "items": [
+    {
+      "sourceId": "met-norway",
+      "type": "forecast",
+      "coverage": [
+        "global"
+      ],
+      "variables": [
+        "air_temperature",
+        "wind_speed",
+        "precipitation_amount"
+      ]
+    },
+    {
+      "sourceId": "noaa-nws",
+      "type": "forecast",
+      "coverage": [
+        "US and supported territories"
+      ],
+      "variables": [
+        "temperature",
+        "windSpeed",
+        "probabilityOfPrecipitation"
+      ]
+    },
+    {
+      "sourceId": "open-meteo",
+      "type": "forecast",
+      "coverage": [
+        "global"
+      ],
+      "variables": [
+        "temperature_2m"
+      ]
+    },
+    {
+      "sourceId": "dwd-icon-hosted",
+      "type": "forecast",
+      "coverage": [
+        "global",
+        "Europe",
+        "Central Europe"
+      ],
+      "variables": [
+        "temperature_2m"
+      ]
+    }
+  ]
+}

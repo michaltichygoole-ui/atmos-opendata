@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Aktuální počasí a hodinová předpověď pro libovolné místo na mapě.">
+<meta name="theme-color" content="#111920">
+<title>Atmos · Počasí</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="weather.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<script defer src="vendor/leaflet.js"></script>
+<script defer src="weather.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Přejít na obsah</a>
+<header><nav aria-label="Hlavní navigace"><a class="brand" href="./"><span aria-hidden="true">◉</span> Atmos <strong>Počasí</strong></a><a href="../">Datový katalog ↗</a></nav></header>
+<main id="main">
+  <div class="page-heading"><h1>Počasí na mapě</h1><p>Klikni na místo nebo vyhledej město.</p></div>
+  <div class="weather-layout">
+    <div class="map-panel">
+      <form id="search" role="search">
+        <label for="city">Vyhledat město</label>
+        <div class="form-row"><input id="city" name="city" type="search" minlength="2" required placeholder="Například Brno"><button type="submit">Hledat</button></div>
+      </form>
+      <p id="search-status" role="status"></p>
+      <ul id="search-results" aria-label="Nalezená města" hidden></ul>
+      <div id="map" aria-label="Mapa pro výběr místa"></div>
+      <details>
+        <summary>Zadat souřadnice</summary>
+        <form id="coordinates">
+          <div class="form-row">
+            <label>Šířka <input name="latitude" type="number" step="any" min="-90" max="90" value="50.0755" required></label>
+            <label>Délka <input name="longitude" type="number" step="any" min="-180" max="180" value="14.4378" required></label>
+            <button type="submit">Zobrazit</button>
+          </div>
+        </form>
+      </details>
+    </div>
+    <div class="forecast-panel">
+      <p class="place-label">Vybrané místo</p>
+      <h2 id="place">Praha</h2>
+      <p id="forecast-status" role="status">Načítám předpověď…</p>
+      <div id="forecast" hidden>
+        <div class="reading"><span id="temperature"></span><span id="condition"></span></div>
+        <dl class="facts">
+          <div><dt>Pocitově</dt><dd id="apparent"></dd></div>
+          <div><dt>Vítr</dt><dd id="wind"></dd></div>
+          <div><dt>Vlhkost</dt><dd id="humidity"></dd></div>
+        </dl>
+        <h3>Nejbližších 12 hodin</h3>
+        <div class="hourly-scroll" role="region" aria-label="Hodinová předpověď" tabindex="0">
+          <table><thead><tr><th scope="col">Čas</th><th scope="col">Teplota</th><th scope="col">Déšť či sníh</th><th scope="col">Vítr</th></tr></thead><tbody id="hours"></tbody></table>
+        </div>
+        <p id="local-time"></p>
+      </div>
+      <p class="credit">Modelová data a vyhledávání <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Zadané místo se odesílá poskytovateli. Srážky v tabulce uvádějí pravděpodobnost.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T00:00:00Z",
+  "updatedAt": "2026-12-07T20:09:21Z",
+  "provenance": "Atmos OpenData source registry",
+  "status": "published",
+  "items": [
+    {
+      "sourceId": "met-norway",
+      "license": "CC-BY-4.0",
+      "credit": "Weather data from MET Norway · CC BY 4.0",
+      "terms": "https://api.met.no/doc/TermsOfService"
+    },
+    {
+      "sourceId": "noaa-nws",
+      "license": "Public Domain (unless otherwise marked)",
+      "credit": "NOAA National Weather Service",
+      "terms": "https://www.weather.gov/disclaimer"
+    },
+    {
+      "sourceId": "open-meteo",
+      "license": "CC-BY-4.0",
+      "credit": "Weather data by Open-Meteo and underlying providers · CC BY 4.0",
+      "terms": "https://open-meteo.com/en/terms"
+    },
+    {
+      "sourceId": "dwd-icon-hosted",
+      "license": "CC-BY-4.0",
+      "credit": "DWD ICON via Open-Meteo · CC BY 4.0",
+      "terms": "https://open-meteo.com/en/terms"
+    }
+  ]
+}

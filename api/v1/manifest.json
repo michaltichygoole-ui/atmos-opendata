@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T00:00:00Z",
+  "updatedAt": "2026-12-07T20:09:21Z",
+  "provenance": "Atmos OpenData source registry",
+  "status": "published",
+  "endpoints": {
+    "sources": "sources.json",
+    "models": "models.json",
+    "capabilities": "capabilities.json",
+    "health": "health.json",
+    "attribution": "attribution.json",
+    "configuration": "configuration.json"
+  }
+}

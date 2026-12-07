@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T00:00:00Z",
+  "updatedAt": "2026-12-07T20:09:21Z",
+  "provenance": "Atmos OpenData source registry",
+  "status": "published",
+  "items": [
+    {
+      "sourceId": "dwd-icon-hosted",
+      "name": "ICON",
+      "enabled": true,
+      "coverage": [
+        "global",
+        "Europe",
+        "Central Europe"
+      ]
+    },
+    {
+      "sourceId": "ecmwf-ifs",
+      "name": "IFS",
+      "enabled": false,
+      "coverage": [
+        "global"
+      ]
+    },
+    {
+      "sourceId": "ecmwf-aifs",
+      "name": "AIFS",
+      "enabled": false,
+      "coverage": [
+        "global"
+      ]
+    },
+    {
+      "sourceId": "chmi-aladin",
+      "name": "ALADIN",
+      "enabled": false,
+      "coverage": [
+        "Central Europe"
+      ]
+    }
+  ]
+}
