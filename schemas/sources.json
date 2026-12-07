@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "envelope.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "provider",
+              "name",
+              "type",
+              "documentation",
+              "endpoint",
+              "terms",
+              "license",
+              "attribution",
+              "commercialUse",
+              "redistribution",
+              "modification",
+              "serviceUse",
+              "registrationRequired",
+              "rateLimits",
+              "coverage",
+              "temporalResolution",
+              "spatialResolution",
+              "updateIntervalMinutes",
+              "variables",
+              "lastVerified",
+              "enabled",
+              "model",
+              "notes"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "documentation": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://"
+              },
+              "endpoint": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://"
+              },
+              "terms": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://"
+              },
+              "license": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rateLimits": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "temporalResolution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "spatialResolution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commercialUse": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "redistribution": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "modification": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "registrationRequired": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "coverage": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "variables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "serviceUse": {
+                "enum": [
+                  "commercial-allowed",
+                  "noncommercial-only",
+                  null
+                ]
+              },
+              "updateIntervalMinutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "lastVerified": {
+                "type": "string",
+                "format": "date"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
