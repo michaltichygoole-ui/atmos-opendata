@@ -126,9 +126,12 @@ def main():
     validate(sources)
     previous = {}
     if args.previous_health and args.previous_health.is_file():
-        stored = json.loads(args.previous_health.read_text())
-        if stored.get('schemaVersion') == 1:
-            previous = {row['id']: row for row in stored['items']}
+        try:
+            stored = json.loads(args.previous_health.read_text())
+            if stored.get('schemaVersion') == 1:
+                previous = {row['id']: row for row in stored['items']}
+        except (OSError, ValueError, UnicodeError, AttributeError, KeyError, TypeError):
+            print('Previous health document could not be read; checking sources afresh.')
     now = timestamp()
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         rows = list(pool.map(lambda s: health(s, args.probe_origin, previous, now), sources))
