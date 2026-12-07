@@ -62,9 +62,9 @@ async function selectPlace(latitude, longitude, name) {
   coordinates.latitude.value = latitude.toFixed(5);
   coordinates.longitude.value = longitude.toFixed(5);
   if (map) {
-    marker.setLatLng([latitude, longitude]);
-    map.panTo([latitude, longitude]);
+    map.select(latitude, longitude);
   }
+  document.dispatchEvent(new CustomEvent('atmos:place', {detail:{latitude, longitude, name}}));
   byId('place').textContent = name ?? `${latitude.toFixed(3)}°, ${longitude.toFixed(3)}°`;
   byId('forecast').hidden = true;
   byId('forecast-status').textContent = 'Načítám předpověď…';
@@ -125,12 +125,61 @@ byId('search').addEventListener('submit', async event => {
   }
 });
 
-if (window.L) {
-  map = L.map('map').setView([point.latitude, point.longitude], 6);
+const query = new URLSearchParams(location.search);
+function option(key, minimum, maximum, fallback) {
+  const value = Number(query.get(key));
+  return query.has(key) && query.get(key).trim() && Number.isFinite(value) && value >= minimum && value <= maximum
+    ? value : fallback;
+}
+const latitude = option('lat', -90, 90, point.latitude);
+const longitude = option('lon', -180, 180, point.longitude);
+const zoom = option('zoom', 1, 18, 3.5);
+if (query.get('embed') === '1') document.documentElement.classList.add('embedded');
+
+let mapView;
+try {
+  if (window.maplibregl && document.createElement('canvas').getContext('webgl2')) {
+    mapView = new maplibregl.Map({
+    container:'map', center:[longitude, Math.max(-85, Math.min(85, latitude))], zoom, maxZoom:19, maxPitch:60,
+    style:{version:8, sources:{osm:{type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize:256, maxzoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
+      layers:[{id:'osm', type:'raster', source:'osm', paint:{'raster-saturation':-0.7,'raster-brightness-max':0.82}}]},
+  });
+  }
+} catch {
+  document.getElementById('map').replaceChildren();
+}
+if (mapView) {
+  const pin = new maplibregl.Marker({color:'#159c80'}).setLngLat([longitude, latitude]).addTo(mapView);
+  mapView.addControl(new maplibregl.NavigationControl(), 'top-right');
+  mapView.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+  if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl(), 'top-right');
+  mapView.on('click', ({lngLat}) => selectPlace(lngLat.lat, lngLat.lng));
+  map = {
+    select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
+    on:(events, handler) => events.split(' ').forEach(event => mapView.on(event, handler)),
+    project:(lat, lon) => mapView.project([lon, lat]),
+    unproject:(x,y) => mapView.unproject([x,y]),
+    center:() => mapView.getCenter(), zoom:() => mapView.getZoom(),
+  };
+} else if (window.L) {
+  const mapView = L.map('map', {zoomControl:false}).setView([latitude, longitude], zoom);
+  L.control.zoom({position:'topright'}).addTo(mapView);
+  L.control.scale({position:'bottomleft', imperial:false}).addTo(mapView);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
-  marker = L.circleMarker([point.latitude, point.longitude], {radius:9, color:'#10212a', fillColor:'#46e2b9', fillOpacity:1}).addTo(map);
-  map.on('click', ({latlng}) => selectPlace(latlng.lat, latlng.lng));
+  }).addTo(mapView);
+  marker = L.circleMarker([latitude, longitude], {radius:9, color:'#10212a', fillColor:'#46e2b9', fillOpacity:1}).addTo(mapView);
+  mapView.on('click', ({latlng}) => selectPlace(latlng.lat, latlng.lng));
+  map = {
+    select(lat, lon) {marker.setLatLng([lat, lon]); mapView.panTo([lat, lon]);},
+    on:(events, handler) => mapView.on(events, handler),
+    project:(lat, lon) => mapView.latLngToContainerPoint([lat,lon]),
+    unproject:(x,y) => mapView.containerPointToLatLng([x,y]),
+    center:() => mapView.getCenter(), zoom:() => mapView.getZoom(),
+  };
 }
-selectPlace(point.latitude, point.longitude, point.name);
+window.atmosMap = map;
+window.atmosSelectPlace = selectPlace;
+window.atmosInitialPlace = {latitude, longitude, name:query.has('lat') ? undefined : point.name};
+selectPlace(latitude, longitude, window.atmosInitialPlace.name);
