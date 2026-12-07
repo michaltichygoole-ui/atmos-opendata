@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Zdroje, licence a metodika meteorologických vrstev Atmos Earth.">
+  <link rel="canonical" href="https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/sources/">
+  <link rel="stylesheet" href="../../style.css"><title>Atmos Earth · Zdroje mapy</title>
+  <script type="module" src="sources.mjs"></script>
+</head>
+<body>
+<header><nav><a class="brand" href="../">◉ Atmos <strong>Earth</strong></a><a href="../../">OpenData</a></nav></header>
+<main><section><h1>Zdroje mapy</h1>
+<p id="source-status" role="status">Ověřuji zveřejněný manifest NOAA GFS…</p>
+<div class="cards">
+<article><h2>Vítr</h2><p>NOAA GFS · globální mřížka 1° · 10 m nad terénem · m/s. Částice sledují složky větru U a V modelu.</p></article>
+<article><h2>Teplota</h2><p>NOAA GFS · globální mřížka 1° · 2 m nad terénem · °C.</p></article>
+<article><h2>Srážky</h2><p>NOAA GFS · globální mřížka 1° · mm za šest hodin končících zobrazeným časem.</p></article>
+</div>
+<p>Barevná pole vycházejí z bilineární prostorové interpolace. Časová osa přepíná skutečné šestihodinové modelové kroky.</p>
+<p><a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/">Globální data NOAA GFS</a> · <a href="https://www.weather.gov/disclaimer">Podmínky NOAA/NWS</a> · <a href="../data/manifest.json">Manifest běhu a původní GRIB soubory</a></p>
+</section>
+<section><h2>Bodová předpověď a podklad</h2>
+<p>Bodová předpověď používá Open-Meteo Best Match a může se lišit od vrstvy GFS. Podklad poskytuje OpenStreetMap.</p>
+<p><a href="https://open-meteo.com/en/terms">Podmínky Open-Meteo</a> · <a href="https://www.openstreetmap.org/copyright">Atribuce OpenStreetMap</a></p>
+</section></main>
+</body></html>

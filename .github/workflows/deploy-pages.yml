@@ -24,6 +24,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: python3 -m unittest discover -s tests -v
+      - run: node --test tests/earth.test.mjs
       - name: Build and verify catalog
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
@@ -34,6 +35,10 @@ jobs:
           fi
           python3 scripts/build.py --base-url "$BASE_URL" --probe-origin "$REPO_URL" --previous-health previous.json
           node --check dist/app.js
+      - name: Refresh bounded global forecast
+        run: |
+          python3 -m pip install -r scripts/requirements-gfs.txt
+          python3 scripts/refresh_gfs.py --out dist/pocasi/data
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

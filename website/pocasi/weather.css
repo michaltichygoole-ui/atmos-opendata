@@ -29,3 +29,49 @@ thead {position:sticky;top:0;background:var(--panel)}
 .leaflet-container a {color:#093d58}
 @media(max-width: 860px) {.weather-layout {grid-template-columns:1fr}}
 @media(max-width: 390px) {details .form-row {flex-wrap:wrap} details button {width:100%}}
+
+:root {--earth-accent:#a8e8d5}
+body {background:#0d171d}
+header nav, main {max-width:none}
+header nav {min-height:3.55rem;padding-inline:1.25rem}
+main {padding:0}
+.earth-links,.quick-actions,.timeline-row {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.earth-view {position:relative;isolation:isolate;min-height:590px;height:calc(100svh - 3.55rem);background:#173744}
+.earth-view #map {position:absolute;inset:0;height:100%;margin:0;border-radius:0}
+.earth-view #map:empty {display:block}
+#field,#flow {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#field {z-index:1}
+#flow {z-index:2}
+.earth-tools {position:absolute;top:.85rem;left:.85rem;display:grid;gap:.5rem;width:min(300px, calc(100% - 4.5rem));z-index:3}
+.layer-panel,.timeline,.earth-tools .map-panel {background:#0d181ff2;border:1px solid #42535c;border-radius:.75rem;padding:.7rem;box-shadow:0 .4rem 1.5rem #0005}
+.earth-tools label,.earth-tools summary {font-size:.875rem}
+.earth-tools input, .earth-tools select, .earth-tools button {font-size:.875rem}
+.earth-tools .form-row {gap:.3rem}
+.earth-tools button {padding:.37rem .55rem}
+.quick-actions {margin-top:.65rem}
+.earth-tools select {max-width:100%;color:var(--ink);background:#1b303a;border:1px solid #58737e;padding:.35rem;border-radius:.4rem}
+.earth-tools input[type="range"] {display:block;width:100%;padding:0;margin:.3rem 0}
+.earth-tools input[type="checkbox"] {width:auto;margin:0}
+.earth-tools .inline {display:flex;align-items:center;gap:.4rem}
+#action-status:empty {display:none}
+.timeline {position:absolute;z-index:3;bottom:2.1rem;left:max(.85rem,16%);right:max(.85rem,16%)}
+.timeline-row input {width:auto;flex:1;min-width:80px;padding:0;margin:0}
+#valid,#grid-status {font-size:.8rem;margin:0}
+#legend {display:flex;gap:.2rem;margin:.5rem 0}
+#legend span {flex:1;text-align:center;padding-top:.12rem;border-top:5px solid var(--swatch);font-size:.72rem}
+#detail {margin:1rem auto;width:min(95%,840px)}
+#grid-point {font-size:.9rem;color:var(--earth-accent)}
+#grid-point:empty {display:none}
+#detail h1 {font-size:.9rem;letter-spacing:normal}
+.earth-view .leaflet-control-container,.earth-view .maplibregl-control-container {position:relative;z-index:3}
+.earth-view .leaflet-top,.earth-view .leaflet-bottom,.earth-view .maplibregl-ctrl-top-right,.earth-view .maplibregl-ctrl-bottom-right {z-index:3}
+@media (max-width:720px) {
+  .earth-view {min-height:580px}
+  .timeline {left:.55rem;right:.55rem}
+  .earth-tools {top:.55rem;left:.55rem;width:min(250px,calc(100% - 3.6rem))}
+  .earth-tools .quick-actions {gap:.25rem}
+  .earth-tools button {font-size:.78rem}
+}
+html.embedded header,html.embedded #detail {display:none}
+html.embedded .earth-view {height:100svh}
+@media (prefers-reduced-motion:reduce) {*,*::before,*::after {scroll-behavior:auto !important}}

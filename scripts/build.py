@@ -116,7 +116,7 @@ def publish(output, sources, health_rows, now, base_url):
         from xml.sax.saxutils import escape
         base = base_url.rstrip('/') + '/'
         (output / 'sitemap.xml').write_text(
-            f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{escape(base)}</loc></url></urlset>\n')
+            f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{escape(base)}</loc></url><url><loc>{escape(base)}pocasi/</loc></url><url><loc>{escape(base)}pocasi/sources/</loc></url></urlset>\n')
         (output / 'robots.txt').write_text(f'User-agent: *\nAllow: /\nSitemap: {base}sitemap.xml\n')
 
 def main():
