@@ -1,6 +1,7 @@
 'use strict';
 
 const cs = {
+  weather: 'Počasí', weatherMap: 'Otevřít mapu počasí',
   sources: 'Zdroje', models: 'Modely', api: 'API', status: 'Stav',
   title: 'Počasí patří všem.', intro: 'Prozkoumejte poskytovatele předpovědí, původ dat a dostupnost jednotlivých služeb.',
   explore: 'Prozkoumat zdroje', manifest: 'Manifest API ↗', loading: 'Načítám katalog…',

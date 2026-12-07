@@ -1,0 +1,31 @@
+.page-heading {padding-block:3rem 1.5rem}
+.page-heading h1 {font-size:clamp(2.4rem, 6vw, 4.5rem);letter-spacing:-.055em}
+.page-heading p, .place-label, .credit, #local-time {color:var(--muted)}
+.weather-layout {display:grid;grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);gap:1rem;padding-bottom:3rem;align-items:start}
+.map-panel,.forecast-panel {background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:1.15rem;min-width:0}
+.form-row {display:flex;align-items:end;gap:.45rem}
+.form-row input {width:100%;margin:0}
+.form-row button {margin:0;white-space:nowrap}
+.form-row label {flex:1;min-width:0}
+#map {height:clamp(250px, 51vh, 550px);border-radius:.7rem;background:var(--shell);margin-block:.6rem;z-index:0}
+#map:empty {display:none}
+#search-status:empty {display:none}
+#search-results {list-style:none;padding:0;max-height:12rem;overflow:auto}
+#search-results button {display:block;text-align:left;width:100%;margin-bottom:.3rem}
+details {margin-top:.7rem}
+summary {cursor:pointer;color:var(--accent)}
+details form {margin-top:.6rem}
+.place-label {margin:0}
+.reading {display:flex;flex-wrap:wrap;align-items:baseline;gap:.65rem}
+#temperature {font-size:clamp(2.7rem, 6vw, 4.5rem);letter-spacing:-.06em;line-height:1;color:var(--accent)}
+.facts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:1.4rem 0}
+.facts dt {color:var(--muted);font-size:.85rem}
+.facts dd {font-size:1.05rem;margin:0;color:var(--ink)}
+.hourly-scroll {overflow:auto;max-height:19rem}
+table {border-collapse:collapse;width:100%;font-size:.92rem;white-space:nowrap}
+th,td {padding:.45rem .5rem;text-align:left;border-bottom:1px solid var(--line)}
+thead {position:sticky;top:0;background:var(--panel)}
+.credit,#local-time {font-size:.84rem;margin-top:1rem}
+.leaflet-container a {color:#093d58}
+@media(max-width: 860px) {.weather-layout {grid-template-columns:1fr}}
+@media(max-width: 390px) {details .form-row {flex-wrap:wrap} details button {width:100%}}
