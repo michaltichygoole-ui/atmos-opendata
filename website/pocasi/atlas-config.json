@@ -1,0 +1,12 @@
+{
+  "temperature": {"field":"temperature_2m","unit":"°C","kind":"temperature","stops":[[-40,"#946de5"],[-20,"#476fce"],[0,"#49b8ca"],[15,"#4cb57f"],[25,"#ead45e"],[35,"#eb864a"],[48,"#c64c72"]]},
+  "feels": {"field":"apparent_temperature","unit":"°C","kind":"temperature","stops":[[-40,"#946de5"],[-20,"#476fce"],[0,"#49b8ca"],[15,"#4cb57f"],[25,"#ead45e"],[35,"#eb864a"],[48,"#c64c72"]]},
+  "wind": {"field":"wind_speed_10m","unit":"km/h","kind":"wind","stops":[[0,"#314963"],[15,"#419fb3"],[30,"#70c8aa"],[55,"#e7cb62"],[85,"#e97858"],[120,"#ad5ec7"]]},
+  "gusts": {"field":"wind_gusts_10m","unit":"km/h","kind":"wind","stops":[[0,"#314963"],[20,"#419fb3"],[40,"#70c8aa"],[65,"#e7cb62"],[95,"#e97858"],[135,"#ad5ec7"]]},
+  "rain": {"field":"precipitation","aggregate":"total","unit":"mm","kind":"precipitation","suffix":" / 3 h","threshold":0.1,"stops":[[0.1,"#5ba1d8"],[0.5,"#5ea9da"],[2,"#49c2ad"],[5,"#a4d458"],[10,"#f2cd59"],[25,"#e77959"],[50,"#a85cc7"]]},
+  "snow": {"field":"snowfall","aggregate":"total","unit":"cm","suffix":" / 3 h","threshold":0.1,"stops":[[0.1,"#6eabe1"],[0.5,"#64bed9"],[1,"#819de9"],[3,"#a984e2"],[7,"#da82e5"],[15,"#f0b4eb"]]},
+  "chance": {"field":"precipitation_probability","unit":"%","stops":[[0,"#283750"],[20,"#4f79a6"],[40,"#58acc5"],[60,"#6bc6ae"],[80,"#ded16c"],[100,"#e77c56"]]},
+  "cloud": {"field":"cloud_cover","unit":"%","stops":[[0,"#253d54"],[20,"#416685"],[40,"#7394ab"],[60,"#9eb1bf"],[80,"#c8d1d8"],[100,"#edf3f7"]]},
+  "pressure": {"field":"pressure_msl","unit":"hPa","kind":"pressure","stops":[[975,"#af5dc0"],[990,"#5b7cd0"],[1005,"#58bacd"],[1020,"#7bcf9d"],[1035,"#e1cc64"],[1050,"#ec8957"]]},
+  "humidity": {"field":"relative_humidity_2m","unit":"%","stops":[[0,"#d88458"],[20,"#e4b85e"],[40,"#c4c669"],[60,"#6fc5aa"],[80,"#559ed3"],[100,"#7764cb"]]}
+}

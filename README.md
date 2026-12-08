@@ -35,7 +35,7 @@ The publication job runs twice daily, on main pushes and on demand. A deployment
 
 ## Atmos Earth
 
-The map lives at [`/pocasi/`](https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/). The map selects a location for the Open-Meteo point forecast. The explorer includes on-demand environmental, marine, ensemble, archive and climate products.
+The map lives at [`/pocasi/`](https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/). The map displays animated Open-Meteo forecast layers and selects a location for the point forecast. The explorer includes on-demand environmental, marine, ensemble, archive and climate products.
 
 ```sh
 python3 scripts/build.py
@@ -44,3 +44,11 @@ node --test tests/earth.test.mjs
 ```
 
 See [architecture](docs/ARCHITECTURE.md), [data sources](docs/DATA_SOURCES.md), [operating limits](docs/OPERATING_LIMITS.md) and [Flutter integration](docs/FLUTTER_INTEGRATION.md).
+
+To generate live model-map assets in a local build, install `scripts/requirements-atlas.txt`, then run:
+
+```sh
+python3 scripts/refresh_atlas.py --out dist/pocasi/data/atlas
+```
+
+This optional command uses the Open-Meteo request budget documented in [data sources](docs/DATA_SOURCES.md). The regular static build and local test suite do not call the map provider.

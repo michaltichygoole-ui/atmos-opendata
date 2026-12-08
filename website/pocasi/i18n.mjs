@@ -1,4 +1,16 @@
 const messages = {
+  atlasLayer:['Vrstva předpovědi','Forecast layer'], atlasSettings:['Nastavení mapy','Map settings'],
+  atlas_temperature:['Teplota','Temperature'], atlas_feels:['Pocitová teplota','Feels like'],
+  atlas_wind:['Vítr','Wind'], atlas_gusts:['Nárazy','Gusts'],
+  atlas_rain:['Srážky · model','Precipitation · model'], atlas_snow:['Sněžení · model','Snowfall · model'],
+  atlas_chance:['Pravděpodobnost srážek','Precipitation probability'], atlas_cloud:['Oblačnost','Cloud cover'],
+  atlas_pressure:['Tlak u hladiny moře','Sea-level pressure'], atlas_humidity:['Vlhkost','Humidity'],
+  atlasPrediction:['Modelová předpověď','Model forecast'], atlasPast:['Archivovaný modelový snímek','Past model frame'],
+  atlasSnapshot:['Sestaveno','Prepared'], atlasEurope:['střední Evropa','Central Europe'], atlasCzechia:['Česko','Czechia'],
+  atlasLoading:['Načítám mapový snímek…','Loading map frame…'],
+  atlasUnavailable:['Mapové snímky teď nejsou dostupné. Bodová předpověď funguje samostatně.','Map frames are unavailable. The point forecast works independently.'],
+  atlasRetained:['Další snímek je nedostupný. Zůstává poslední zobrazený snímek.','The next frame is unavailable. The last displayed frame is retained.'],
+
   runDate:['Den běhu · 00:00 UTC','Run date · 00:00 UTC'],
   singleProduct:['Konkrétní modelový běh · ECMWF IFS','Individual model run · ECMWF IFS'],
   singleProductNote:['Hodinové hodnoty z vybraného archivovaného běhu ECMWF IFS o půlnoci UTC.','Hourly values from the selected archived ECMWF IFS run at midnight UTC.'],

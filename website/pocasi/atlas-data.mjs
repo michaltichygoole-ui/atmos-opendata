@@ -1,0 +1,54 @@
+const areaNames = ['world','europe','czechia'];
+
+export function validateAtlas(data, config) {
+  if (!data || !/^\d{8}T\d{6}Z$/.test(data.version) || !Number.isFinite(Date.parse(data.created)) ||
+      !Array.isArray(data.times) || data.times.length !== 9 ||
+      data.times.some((time,index) => typeof time !== 'string' || !Number.isFinite(Date.parse(time)) ||
+        Date.parse(time)-Date.parse(data.times[0]) !== index*10800000) ||
+      !Array.isArray(data.layers) || !data.layers.length || data.layers.some(layer => !Object.hasOwn(config,layer))) {
+    throw new Error('Invalid map snapshot');
+  }
+  for (const name of areaNames) {
+    const grid = data.regions?.[name];
+    if (!grid || !Number.isInteger(grid.width) || !Number.isInteger(grid.height) ||
+      grid.width < 2 || grid.height < 2 || grid.width*grid.height > 10000 ||
+      !Number.isFinite(grid.spacing) || grid.spacing <= 0 ||
+      !Array.isArray(grid.bounds) || grid.bounds.length !== 4 || !grid.bounds.every(Number.isFinite) ||
+      !Array.isArray(grid.lats) || grid.lats.length !== 2 || !grid.lats.every(Number.isFinite) ||
+      !Array.isArray(grid.lons) || grid.lons.length !== 2 || !grid.lons.every(Number.isFinite)) {
+      throw new Error('Invalid map grid');
+    }
+  }
+  return data;
+}
+
+export function areasAtZoom(zoom,viewport,regions) {
+  function intersects(area) {
+    if (!viewport) return true;
+    const [west,south,east,north] = regions[area].bounds;
+    const [viewWest,viewSouth,viewEast,viewNorth] = viewport;
+    return viewEast >= west && viewWest <= east && viewNorth >= south && viewSouth <= north;
+  }
+  return areaNames.filter((area,index) => index === 0 || (zoom >= (index === 1 ? 3.8 : 5.4) && intersects(area)));
+}
+
+export function firstFrame(times, now) {
+  const next = times.findIndex(time => Date.parse(time) >= now);
+  return next < 0 ? times.length-1 : next;
+}
+
+export function windAt(grid, vectors, lat, lon, wrap) {
+  const x = (lon-grid.lons[0])/grid.spacing;
+  const y = (grid.lats[0]-lat)/grid.spacing;
+  if (y < 0 || y > grid.height-1 || (!wrap && (x < 0 || x > grid.width-1))) return null;
+  const horizontal = wrap ? (x%grid.width+grid.width)%grid.width : x;
+  const left = Math.floor(horizontal), top = Math.floor(y);
+  const right = wrap ? (left+1)%grid.width : Math.min(left+1,grid.width-1);
+  const bottom = Math.min(top+1,grid.height-1);
+  const points = [vectors[top*grid.width+left],vectors[top*grid.width+right],
+    vectors[bottom*grid.width+left],vectors[bottom*grid.width+right]];
+  if (points.some(point => !Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite))) return null;
+  const dx = horizontal-left, dy = y-top;
+  return [0,1].map(k => (points[0][k]*(1-dx)+points[1][k]*dx)*(1-dy)+
+    (points[2][k]*(1-dx)+points[3][k]*dx)*dy);
+}
