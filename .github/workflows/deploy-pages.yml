@@ -1,10 +1,15 @@
-name: Publish catalog and check source health
+name: Publish central weather and catalog
 on:
   push:
     branches: [main]
   schedule:
     - cron: '37 5,17 * * *'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Deploy the validated artifact to production Pages
+        type: boolean
+        default: true
 permissions:
   contents: read
   pages: write
@@ -15,7 +20,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -35,15 +40,24 @@ jobs:
           fi
           python3 scripts/build.py --base-url "$BASE_URL" --probe-origin "$REPO_URL" --previous-health previous.json
           node --check dist/app.js
-      - name: Prepare bounded Open-Meteo map frames
+      - name: Collect, encode and validate one central weather generation
+        id: central
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 -m venv "$RUNNER_TEMP/atmos-atlas"
           "$RUNNER_TEMP/atmos-atlas/bin/python" -m pip install -r scripts/requirements-atlas.txt
-          "$RUNNER_TEMP/atmos-atlas/bin/python" scripts/refresh_atlas.py --out dist/pocasi/data/atlas --origin "$REPO_URL"
+          args=(--site dist --origin "$REPO_URL")
+          if [[ "$EVENT_NAME" == schedule ]]; then
+            args+=(--previous "$BASE_URL/api/v2/manifest.json")
+          fi
+          "$RUNNER_TEMP/atmos-atlas/bin/python" scripts/central_pipeline.py "${args[@]}"
       - uses: actions/upload-pages-artifact@v3
+        if: steps.central.outputs.publish == 'true'
         with:
           path: dist
       - uses: actions/deploy-pages@v4
+        if: steps.central.outputs.publish == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
         id: deployment

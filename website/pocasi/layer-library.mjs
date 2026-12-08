@@ -6,6 +6,7 @@ const groups = {
   layerGroupWind:['wind','gusts'],
   layerGroupTemp:['temperature','feels','dew'],
   layerGroupAtmos:['cloud','humidity','pressure'],
+  layerGroupMarine:['sea-temperature','wave-height','wave-period','swell-height','current-speed'],
   layerGroupSatellite:['viirs'], layerGroupSun:['solar'], layerGroupSnow:['snow','snow-cover'],
   layerGroupStorm:['cape'],
 };
@@ -23,7 +24,7 @@ const $ = id => document.getElementById('atlas-'+id);
 const label = id => t(id==='none' ? 'basemap' : 'atlas_'+id);
 const normalize = text => text.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 
-export function layerLibrary(forecast, observations, portable) {
+export function layerLibrary(forecast, observations, portable, marine) {
   const select = $('layer'), search = $('search');
   const overlay = $('overlay'), opacity = $('overlay-opacity'), preset = $('preset');
   const cities = $('cities'), particles = $('particles'), isobars = $('isobars');
@@ -79,7 +80,7 @@ export function layerLibrary(forecast, observations, portable) {
   refreshPresets();
   const sync = (id,missing=false) => {
     $('current-layer').textContent = label(id);
-    const available = forecast.includes(id);
+    const available = forecast.includes(id) && !marine(id);
     const choices = available ? overlayIds.filter(other=>other!==id) : [];
     const effective = choices.includes(preferred) ? preferred : 'none';
     if (overlay.value!==effective || overlay.options.length!==choices.length+1 ||

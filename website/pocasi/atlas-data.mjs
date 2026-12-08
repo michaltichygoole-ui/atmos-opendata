@@ -37,6 +37,10 @@ export function firstFrame(times, now) {
   return next < 0 ? times.length-1 : next;
 }
 
+function bilinear(a,b,c,d,dx,dy) {
+  return (a*(1-dx)+b*dx)*(1-dy)+(c*(1-dx)+d*dx)*dy;
+}
+
 export function windAt(grid, vectors, lat, lon, wrap) {
   const x = (lon-grid.lons[0])/grid.spacing;
   const y = (grid.lats[0]-lat)/grid.spacing;
@@ -45,12 +49,19 @@ export function windAt(grid, vectors, lat, lon, wrap) {
   const left = Math.floor(horizontal), top = Math.floor(y);
   const right = wrap ? (left+1)%grid.width : Math.min(left+1,grid.width-1);
   const bottom = Math.min(top+1,grid.height-1);
-  const points = [vectors[top*grid.width+left],vectors[top*grid.width+right],
-    vectors[bottom*grid.width+left],vectors[bottom*grid.width+right]];
-  if (points.some(point => !Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite))) return null;
+  const a = top*grid.width+left, b = top*grid.width+right;
+  const c = bottom*grid.width+left, d = bottom*grid.width+right;
   const dx = horizontal-left, dy = y-top;
-  return [0,1].map(k => (points[0][k]*(1-dx)+points[1][k]*dx)*(1-dy)+
-    (points[2][k]*(1-dx)+points[3][k]*dx)*dy);
+  if (vectors instanceof Int16Array) {
+    const ua=vectors[2*a],ub=vectors[2*b],uc=vectors[2*c],ud=vectors[2*d];
+    const va=vectors[2*a+1],vb=vectors[2*b+1],vc=vectors[2*c+1],vd=vectors[2*d+1];
+    if (Math.min(ua,ub,uc,ud,va,vb,vc,vd)===-32768) return null;
+    return [.1*bilinear(ua,ub,uc,ud,dx,dy),.1*bilinear(va,vb,vc,vd,dx,dy)];
+  }
+  const points = [vectors[a],vectors[b],vectors[c],vectors[d]];
+  if (points.some(point => !Array.isArray(point) || point.length !== 2 ||
+      !point.every(Number.isFinite))) return null;
+  return [0,1].map(k=>bilinear(points[0][k],points[1][k],points[2][k],points[3][k],dx,dy));
 }
 
 export function regionalTiles(bounds, view) {
@@ -62,4 +73,19 @@ export function regionalTiles(bounds, view) {
   return [[west,midLat,midLon,north],[midLon,midLat,east,north],
     [west,south,midLon,midLat],[midLon,south,east,midLat]].map((bounds,index)=>({bounds,index}))
       .filter(({bounds:[w,s,e,n]})=>view[0]<=e && view[2]>=w && view[1]<=n && view[3]>=s);
+}
+
+export function binaryGrid(buffer,length) {
+  if (buffer.byteLength !== length*2) throw new Error('Invalid grid length');
+  const view = new DataView(buffer);
+  return Int16Array.from({length},(_,i)=>view.getInt16(i*2,true));
+}
+
+export function nearestValue(grid, values, lat, lon, wrap=false) {
+  const x = (lon-grid.lons[0])/grid.spacing;
+  const y = (grid.lats[0]-lat)/grid.spacing;
+  if (y<0 || y>grid.height-1 || (!wrap && (x<0 || x>grid.width-1))) return null;
+  const column = wrap ? (Math.round(x)%grid.width+grid.width)%grid.width : Math.round(x);
+  const value = values[Math.round(y)*grid.width+column];
+  return value===-32768 ? null : value*.1;
 }
