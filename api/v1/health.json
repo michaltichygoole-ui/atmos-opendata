@@ -1,37 +1,37 @@
 {
   "schemaVersion": 1,
   "createdAt": "2026-12-07T00:00:00Z",
-  "updatedAt": "2026-12-08T13:41:37Z",
+  "updatedAt": "2026-12-08T18:53:29Z",
   "provenance": "Atmos OpenData source registry",
   "status": "published",
   "items": [
     {
       "id": "met-norway",
       "status": "operational",
-      "checkedAt": "2026-12-08T13:41:37Z",
+      "checkedAt": "2026-12-08T18:53:29Z",
       "reason": null,
-      "lastSuccessAt": "2026-12-08T13:41:37Z"
+      "lastSuccessAt": "2026-12-08T18:53:29Z"
     },
     {
       "id": "noaa-nws",
       "status": "operational",
-      "checkedAt": "2026-12-08T13:41:37Z",
+      "checkedAt": "2026-12-08T18:53:29Z",
       "reason": null,
-      "lastSuccessAt": "2026-12-08T13:41:37Z"
+      "lastSuccessAt": "2026-12-08T18:53:29Z"
     },
     {
       "id": "open-meteo",
       "status": "operational",
-      "checkedAt": "2026-12-08T13:41:37Z",
+      "checkedAt": "2026-12-08T18:53:29Z",
       "reason": null,
-      "lastSuccessAt": "2026-12-08T13:41:37Z"
+      "lastSuccessAt": "2026-12-08T18:53:29Z"
     },
     {
       "id": "dwd-icon-hosted",
       "status": "operational",
-      "checkedAt": "2026-12-08T13:41:37Z",
+      "checkedAt": "2026-12-08T18:53:29Z",
       "reason": null,
-      "lastSuccessAt": "2026-12-08T13:41:37Z"
+      "lastSuccessAt": "2026-12-08T18:53:29Z"
     },
     {
       "id": "ecmwf-ifs",
