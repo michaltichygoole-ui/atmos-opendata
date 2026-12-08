@@ -10,7 +10,7 @@ Publikace přepíná celý artefakt najednou. Pokud selže sběr, render, valida
 
 Úložiště Pages obsahuje jedinou aktuální generaci. Souborům archivovaných generací se nepřiděluje další trvalé úložiště. Git repozitář přijímá kód, konfiguraci a podklad pobřeží. Soubory připravené pro Pages zůstávají v artefaktu. CDN může po výměně dočasně vracet starší manifest. Web drží poslední zobrazený snímek při selhání načtení dalšího snímku. Nativní klient má po chybě načíst čerstvý manifest a znovu ověřit generaci.
 
-Osmnáct a více proměnných atmosféry by zvýšilo počet vážených volání. Stávající dávky mají nejvýš 48 bodů, interval nejméně 9 sekund a sekvenční přechod mezi zdroji. Dva běhy představují přibližně 6,5 tisíce ekvivalentních volání podle vážení počtu proměnných, ještě před případnými opakováními a bodovými požadavky návštěvníků. Free tier je pro nekomerční využití podle podmínek. Nebyla nastavena placená služba. [Open-Meteo podmínky](https://open-meteo.com/en/terms)
+Osmnáct a více proměnných atmosféry by zvýšilo počet vážených volání. Stávající dávky mají nejvýš 48 bodů, interval nejméně 9 sekund a sekvenční přechod mezi zdroji. Při přechodné chybě se dávka zkusí znovu a po dalším selhání se rozdělí, maximálně čtyřikrát za generaci. Stejná prodleva platí i pro dílčí dávky. HTTP 429 se neopakuje. Dva běhy představují přibližně 6,5 tisíce ekvivalentních volání podle vážení počtu proměnných, ještě před případnými opakováními a bodovými požadavky návštěvníků. Free tier je pro nekomerční využití podle podmínek. Nebyla nastavena placená služba. [Open-Meteo podmínky](https://open-meteo.com/en/terms)
 
 ## Společný kontrakt API v2
 

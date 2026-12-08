@@ -1,6 +1,7 @@
 """Tests for model-map server rendering without any live requests."""
 import importlib.util
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 ATLAS_DEPS = all(importlib.util.find_spec(name) for name in ('numpy','PIL'))
@@ -8,7 +9,7 @@ if ATLAS_DEPS:
     import numpy as np
     from scripts.central_products import city_cell, quantize, vector_bytes
     from scripts.refresh_marine import ocean_mask
-    from scripts.refresh_atlas import finer_grid_mask, interpolate, isobars, paint, transient_error
+    from scripts.refresh_atlas import fetch_all, finer_grid_mask, interpolate, isobars, paint, transient_error
 
 
 @unittest.skipUnless(ATLAS_DEPS, 'Install scripts/requirements-atlas.txt for renderer tests')
@@ -60,6 +61,23 @@ class AtlasRenderingTests(unittest.TestCase):
         self.assertGreater(alpha[5,1],0)
         self.assertTrue(np.isnan(surface[5,9]))
         self.assertEqual(alpha[5,9],0)
+
+    def test_stalled_weather_batch_is_split_without_discarding_successful_points(self):
+        points = list(range(48))
+        requests = []
+        def read(batch,origin,start):
+            requests.append(len(batch))
+            if len(batch)==48:
+                raise TimeoutError('simulated read timeout')
+            return [0], [lat+lon for lat,lon in batch], 100
+
+        with patch('scripts.refresh_atlas.GRID',{'world':([0],points,None,None)}), \
+                patch('scripts.refresh_atlas.query',side_effect=read), patch('scripts.refresh_atlas.time.sleep'):
+            times, rows, byte_count = fetch_all('https://example.test')
+        self.assertEqual(requests,[48,48,24,24])
+        self.assertEqual(times,[0])
+        self.assertEqual(list(rows.values()),points)
+        self.assertEqual(byte_count,200)
 
     def test_only_transient_network_and_gateway_failures_are_retried(self):
         self.assertTrue(transient_error(URLError(TimeoutError())))
