@@ -75,3 +75,75 @@ main {padding:0}
 html.embedded header,html.embedded #detail {display:none}
 html.embedded .earth-view {height:100svh}
 @media (prefers-reduced-motion:reduce) {*,*::before,*::after {scroll-behavior:auto !important}}
+
+#main {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.earth-view {position:sticky;top:0}
+#detail {width:auto;margin:0;padding:clamp(1rem,2.4vw,2rem);border-radius:0;border-width:0 0 0 1px}
+#detail h1 {display:inline;font-size:clamp(1.7rem,3vw,2.65rem);letter-spacing:-.05em;line-height:1.05}
+.place-top {display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.place-top details {margin:0}
+.place-top .settings {position:relative;font-size:.875rem}
+.place-top .settings[open] {min-width:9rem}
+.place-top select,.chart select,.timeline select {color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:.5rem;padding:.45rem}
+#place-address,#place-meta {color:var(--muted);font-size:.875rem;margin:.5rem 0 0}
+#detail section {padding-block:1.1rem}
+#detail h2 {font-size:clamp(1.15rem,2vw,1.55rem);letter-spacing:-.025em}
+#detail .reading {padding:.6rem 0}
+.facts {grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));gap:.5rem;margin:.6rem 0}
+.facts>div {border:1px solid var(--line);border-radius:.75rem;padding:.6rem;background:var(--shell)}
+#daily-cards,.hour-chart {display:flex;gap:.3rem;overflow:auto;padding:.35rem .2rem .85rem}
+.day-card {display:grid;flex:0 0 auto;min-width:7rem;text-align:left;gap:.25rem;padding:.6rem}
+.day-card[aria-pressed=true] {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#day-title {margin-top:.7rem}
+.chart output {display:block;margin:.4rem 0;color:var(--muted)}
+.hour-chart {height:118px}
+.hour-chart button {flex:0 0 42px;display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:end;justify-items:center;padding:.1rem;background:var(--shell)}
+.hour-chart button .bar {width:62%;background:var(--accent);border-radius:.35rem .35rem 0 0}
+.hour-chart small {font-size:.67rem}
+.hourly-scroll {margin-top:.65rem}
+.hourly-scroll tbody th {font-weight:500}
+#local-time {margin-bottom:0}
+.open-forecast {display:none}
+html.embedded #main {display:block}
+@media (max-width:900px) {
+  #main {display:block}
+  .earth-view {position:relative;min-height:570px;height:calc(100svh - 3.55rem)}
+  #detail {border-width:1px 0 0}
+  .open-forecast {display:block;position:absolute;z-index:3;right:.7rem;bottom:9rem;padding:.55rem .7rem;
+    color:var(--ink);border:1px solid var(--line);border-radius:.6rem;background:var(--panel)}
+  html.embedded .open-forecast {display:none}
+}
+@media(prefers-color-scheme:light) {
+  :root {color-scheme:light;--shell:#eef5f5;--panel:#fff;--line:#c3d4d7;--ink:#12282f;--muted:#415b63;--accent:#116856;--earth-accent:#116856}
+  body {background:var(--shell)}
+  .layer-panel,.timeline,.earth-tools .map-panel {background:#f6fafaf0;border-color:var(--line)}
+  .earth-tools select {background:var(--panel);border-color:var(--line)}
+}
+#place-time {color:var(--muted);font-size:.875rem;margin:.5rem 0 0}
+#place-time:empty {display:none}
+.place-actions {display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0}
+#nasa-search {margin:0 0 .45rem}
+.timeline select {font-size:.8rem}
+#legend a {font-size:.82rem}
+@media (max-width:900px) {
+  .forecast-sheet-open {overflow:hidden}
+  .forecast-sheet-open #detail {position:fixed;inset:auto 0 0;z-index:10;max-height:78dvh;overflow:auto;
+    overscroll-behavior:contain;border-radius:1.2rem 1.2rem 0 0;box-shadow:0 -1rem 3rem #0005}
+  #close-forecast {margin-bottom:.55rem;min-height:44px}
+  .earth-tools input:not([type=checkbox],[type=range]),.earth-tools button {min-height:40px}
+}
+#current-meta {color:var(--muted);font-size:.82rem;margin:.5rem 0 0}
+#current-meta:empty {display:none}
+#legend {flex-wrap:wrap}
+#legend .legend-row {display:flex;align-items:center;gap:.22rem;width:100%}
+#legend .legend-row b {font-size:.7rem;min-width:3rem}
+.layer-chips {display:flex;gap:.24rem;overflow:auto;padding:.1rem .1rem .45rem}
+.layer-chips button {flex:none;white-space:nowrap;padding:.28rem .52rem;font-size:.75rem}
+.layer-chips button[aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.layer-settings {margin-top:.35rem}
+.layer-settings>summary {margin-bottom:.2rem}
+.earth-tools .map-panel,.layer-panel,.timeline {backdrop-filter:blur(12px)}
+@media(max-width:720px) {
+  .layer-chips button {min-height:36px}
+  .open-forecast {top:11.5rem;bottom:auto;max-width:7rem;font-size:.84rem;text-align:center}
+}

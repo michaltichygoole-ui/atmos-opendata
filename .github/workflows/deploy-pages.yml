@@ -24,7 +24,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: python3 -m unittest discover -s tests -v
-      - run: node --test tests/earth.test.mjs
+      - run: node --test tests/*.test.mjs
       - name: Build and verify catalog
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
@@ -40,6 +40,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/atmos-gfs"
           "$RUNNER_TEMP/atmos-gfs/bin/python" -m pip install -r scripts/requirements-gfs.txt
           "$RUNNER_TEMP/atmos-gfs/bin/python" scripts/refresh_gfs.py --out dist/pocasi/data
+          python3 scripts/render_gfs.py dist/pocasi/data
+          python3 scripts/refresh_gibs.py dist/pocasi/data || echo "Retaining the bundled NASA catalog"
+          python3 scripts/refresh_dwd.py dist/pocasi/data || echo "Retaining the bundled DWD catalog"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

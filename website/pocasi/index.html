@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Globální mapa větru, teploty a srážek s hodinovou předpovědí pro vybrané místo.">
+<meta name="description" content="Globální meteorologická mapa, radar a 14denní předpověď pro zvolené místo.">
 <meta name="theme-color" content="#111920">
 <title>Atmos Earth · Meteorologická mapa světa</title>
 <link rel="canonical" href="https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/">
@@ -15,82 +15,129 @@
 <script defer src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <script defer src="vendor/maplibre/maplibre-gl.js"></script>
-<script defer src="weather.js"></script>
+<script type="module" src="dashboard.mjs"></script>
+<script type="module" src="weather.mjs"></script>
 <script type="module" src="earth.mjs"></script>
 </head>
 <body>
-<a class="skip" href="#main">Přejít na obsah</a>
-<header><nav aria-label="Hlavní navigace"><a class="brand" href="./"><span aria-hidden="true">◉</span> Atmos <strong>Earth</strong></a><div class="earth-links"><a href="sources/">Zdroje mapy</a><a href="../">OpenData</a></div></nav></header>
+<a class="skip" href="#main" data-i18n="skip">Přejít na obsah</a>
+<header><nav aria-label="Hlavní navigace" data-i18n-aria="navigation"><a class="brand" href="./"><span aria-hidden="true">◉</span> Atmos <strong>Earth</strong></a><div class="earth-links"><a href="sources/" data-i18n="sources">Zdroje mapy</a><a href="../">OpenData</a></div></nav></header>
 <main id="main">
   <div class="earth-view">
-    <div id="map" aria-label="Interaktivní mapa světa"></div>
-    <canvas id="field" aria-hidden="true"></canvas>
+    <div id="map" aria-label="Interaktivní mapa světa" data-i18n-aria="map"></div>
     <canvas id="flow" aria-hidden="true"></canvas>
     <div class="earth-tools">
       <div class="map-panel">
       <form id="search" role="search">
         <label for="city">Vyhledat město</label>
-        <div class="form-row"><input id="city" name="city" type="search" minlength="2" required placeholder="Například Brno"><button type="submit">Hledat</button></div>
+        <div class="form-row"><input id="city" name="city" type="search" minlength="2" required placeholder="Například Brno" data-i18n-placeholder="searchExample"><button type="submit" data-i18n="searchButton">Hledat</button></div>
       </form>
       <p id="search-status" role="status"></p>
-      <ul id="search-results" aria-label="Nalezená města" hidden></ul>
+      <ul id="search-results" aria-label="Nalezená města" data-i18n-aria="results" hidden></ul>
 
       <details>
-        <summary>Zadat souřadnice</summary>
+        <summary data-i18n="coordinates">Zadat souřadnice</summary>
         <form id="coordinates">
           <div class="form-row">
-            <label>Šířka <input name="latitude" type="number" step="any" min="-90" max="90" value="50.0755" required></label>
-            <label>Délka <input name="longitude" type="number" step="any" min="-180" max="180" value="14.4378" required></label>
-            <button type="submit">Zobrazit</button>
+            <label><span data-i18n="lat">Šířka</span> <input name="latitude" type="number" step="any" min="-90" max="90" value="50.0755" required></label>
+            <label><span data-i18n="lon">Délka</span> <input name="longitude" type="number" step="any" min="-180" max="180" value="14.4378" required></label>
+            <button type="submit" data-i18n="show">Zobrazit</button>
           </div>
         </form>
       </details>
       <div class="quick-actions">
-        <button id="locate" type="button">Moje poloha</button>
-        <button id="favorite" type="button" aria-pressed="false">Uložit místo</button>
-        <button id="share" type="button">Sdílet</button>
+        <button id="locate" type="button" data-i18n="locate">Moje poloha</button>
+        <button id="favorite" type="button" aria-pressed="false" data-i18n="favorite">Uložit místo</button>
+        <button id="share" type="button" data-i18n="share">Sdílet</button>
       </div>
       <p id="action-status" role="status"></p>
-      <select id="favorites" aria-label="Oblíbená místa" hidden></select>
       </div>
       <div class="layer-panel">
-        <label for="layer">Mapová vrstva</label>
-        <select id="layer"><option value="wind">Vítr · 10 m</option><option value="temperature">Teplota · 2 m</option><option value="rain">Srážky · úhrn za 6 h</option><option value="none">Podkladová mapa</option></select>
-        <label for="opacity">Průhlednost vrstvy</label>
-        <input id="opacity" type="range" min="0" max="100" value="65">
-        <label class="inline"><input id="particles" type="checkbox" checked> Animace větru</label>
+        <div class="layer-chips" id="layer-chips" aria-label="Mapová vrstva" data-i18n-aria="layer"></div>
+        <input id="nasa-search" type="search" hidden>
+        <label for="layer" data-i18n="layer">Mapová vrstva</label>
+        <select id="layer"><option value="wind" data-i18n="windLayer">Vítr · 10 m</option><option value="temperature" data-i18n="temperatureLayer">Teplota · 2 m</option><option value="rain" data-i18n="rainLayer">Srážky · úhrn za 6 h</option><option value="none" data-i18n="basemap">Podkladová mapa</option></select>
+        <details class="layer-settings">
+          <summary data-i18n="layerSettings">Nastavení mapy</summary>
+          <label for="opacity" data-i18n="opacity">Průhlednost vrstvy</label>
+          <input id="opacity" type="range" min="0" max="100" value="65">
+          <label class="inline"><input id="particles" type="checkbox" checked> <span data-i18n="particles">Animace větru</span></label>
+        </details>
       </div>
     </div>
+    <a class="open-forecast" href="#detail" data-i18n="daily">Denní předpověď</a>
     <div class="timeline">
       <div class="timeline-row">
-        <button type="button" id="play" disabled>Přehrát</button>
-        <input id="step" aria-label="Čas předpovědi" type="range" min="0" max="0" value="0" disabled>
+        <button type="button" id="play" disabled data-i18n="play">Přehrát</button>
+        <select id="playback-speed" aria-label="Rychlost přehrávání" data-i18n-aria="frames"><option value="6000">0.5×</option><option value="3000" selected>1×</option><option value="1500">2×</option></select>
+        <input id="step" aria-label="Čas předpovědi" data-i18n-aria="mapTime" type="range" min="0" max="0" value="0" disabled>
         <output id="valid" for="step"></output>
       </div>
-      <div id="legend" aria-label="Legenda"></div>
-      <p id="grid-status" role="status">Načítám globální mřížku…</p>
+      <div id="legend" aria-label="Legenda" data-i18n-aria="legend"></div>
+      <p id="grid-status" role="status" data-i18n="loadingMap">Načítám globální mřížku…</p>
     </div>
   </div>
-  <div class="forecast-panel" id="detail">
-<h1 class="place-label">Bodová předpověď</h1>
-      <p id="grid-point"></p>
-      <h2 id="place">Praha</h2>
-      <p id="forecast-status" role="status">Načítám předpověď…</p>
-      <div id="forecast" hidden>
-        <div class="reading"><span id="temperature"></span><span id="condition"></span></div>
-        <dl class="facts">
-          <div><dt>Pocitově</dt><dd id="apparent"></dd></div>
-          <div><dt>Vítr</dt><dd id="wind"></dd></div>
-          <div><dt>Vlhkost</dt><dd id="humidity"></dd></div>
-        </dl>
-        <h3>Nejbližších 12 hodin</h3>
-        <div class="hourly-scroll" role="region" aria-label="Hodinová předpověď" tabindex="0">
-          <table><thead><tr><th scope="col">Čas</th><th scope="col">Teplota</th><th scope="col">Déšť či sníh</th><th scope="col">Vítr</th></tr></thead><tbody id="hours"></tbody></table>
+  <aside class="forecast-panel" id="detail" aria-labelledby="place">
+    <button id="close-forecast" type="button" data-i18n="backToMap" hidden>Zpět na mapu</button>
+    <div class="place-top">
+      <details id="place-menu">
+        <summary><h1 id="place">Praha</h1></summary>
+        <div class="place-actions">
+          <button type="button" id="add-place" data-i18n="addPlace">＋ Přidat místo</button>
+          <button type="button" id="menu-locate" data-i18n="menuLocate">◎ Moje poloha</button>
         </div>
-        <p id="local-time"></p>
-      </div>
-      <p class="credit">Modelová data a vyhledávání <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Zadané místo se odesílá poskytovateli. Srážky v tabulce uvádějí pravděpodobnost.</p>
+        <select id="favorites" aria-label="Oblíbená místa" data-i18n-aria="favorites" hidden></select>
+      </details>
+      <details class="settings">
+        <summary data-i18n="settings">Jednotky</summary>
+        <label><span data-i18n="settings">Jednotky</span><select id="unit-mode"></select></label>
+        <div id="custom-units" hidden></div>
+        <label><span data-i18n="source">Zdroj předpovědi</span><select id="forecast-source"></select></label>
+        <a href="?lang=cs" lang="cs" data-language="cs">Čeština</a> · <a href="?lang=en" lang="en" data-language="en">English</a>
+      </details>
     </div>
+    <p id="place-address"></p>
+    <p id="place-meta"></p>
+    <p id="place-time"></p>
+    <p id="current-meta"></p>
+    <p id="grid-point"></p>
+    <p id="forecast-status" role="status" data-i18n="loading"></p>
+    <div id="forecast" hidden>
+      <section id="current-card">
+        <h2 data-i18n="current"></h2>
+        <div class="reading"><span id="temperature"></span><span id="condition"></span></div>
+        <p id="today-range"></p>
+        <dl class="facts" id="current-facts"></dl>
+      </section>
+      <p id="local-time"></p>
+      <section>
+        <h2 data-i18n="recent"></h2>
+        <div id="overview-chart" class="chart"></div>
+        <details><summary data-i18n="hourlyTable">Hodinové hodnoty</summary><div id="overview-hours" class="hourly-scroll" tabindex="0"></div></details>
+      </section>
+      <section>
+        <h2 data-i18n="daily"></h2>
+        <div id="daily-cards"></div>
+        <h3 id="day-title" tabindex="-1"></h3>
+        <dl class="facts" id="day-facts"></dl>
+        <div id="day-chart" class="chart"></div>
+        <div id="day-hours" class="hourly-scroll" tabindex="0"></div>
+      </section>
+      <section id="comparison" hidden>
+        <h2 data-i18n="comparison"></h2>
+        <button id="compare" type="button" data-i18n="compare"></button>
+        <p id="compare-result" role="status"></p>
+      </section>
+      <section>
+        <h2 data-i18n="air"></h2>
+        <button id="load-air" type="button" data-i18n="airAction"></button>
+        <p id="air-status" role="status"></p>
+        <dl class="facts" id="air-facts"></dl>
+        <a href="https://open-meteo.com/en/docs/air-quality-api">Open-Meteo · CAMS</a>
+      </section>
+    </div>
+    <p class="credit"><a href="sources/">Zdroje · Sources</a> · <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+  </aside>
 </main>
 </body>
 </html>

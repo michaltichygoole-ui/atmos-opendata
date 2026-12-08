@@ -1,7 +1,7 @@
-const shell = 'atmos-earth-shell-v1';
+const shell = 'atmos-earth-shell-v2';
 const data = 'atmos-earth-data-v1';
 const scope = new URL(self.registration.scope);
-const assets = ['./', '../style.css', 'weather.css', 'weather.js', 'earth.mjs', 'grid.mjs',
+const assets = ['./', '../style.css', 'weather.css', 'weather.mjs', 'forecast.mjs', 'dashboard.mjs', 'i18n.mjs', 'units.mjs', 'layers.mjs', 'favorites.mjs', 'data/map-layers.json', 'data/gibs.json', 'data/dwd.json', 'earth.mjs', 'grid.mjs',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/leaflet.css', 'vendor/leaflet.js',
   'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/maplibre-gl.js'];
 const staticURLs = new Set(assets.map(path => new URL(path, scope).href));
@@ -16,19 +16,19 @@ self.addEventListener('activate', event => {
 });
 
 let updates = Promise.resolve();
-async function dataRequest(request, frame) {
+async function dataRequest(request, kind) {
   const cache = await caches.open(data);
   try {
     const response = await fetch(request);
-    if (!response.ok) return response;
+    if (!response.ok) return await cache.match(request) ?? response;
     const length = Number(response.headers.get('Content-Length'));
-    if (frame ? length === 521280 : length > 0 && length <= 16384) {
+    if (kind === 'frame' ? length === 521280 : length > 0 && length <= (kind === 'raster' ? 350000 : 16384)) {
       const copy = response.clone();
       const update = updates.then(async () => {
         await cache.delete(request);
         await cache.put(request, copy);
-        const frames = (await cache.keys()).filter(key => key.url.endsWith('.bin'));
-        while (frames.length > 2) await cache.delete(frames.shift());
+        const frames = (await cache.keys()).filter(key => /\.(?:bin|png)$/.test(new URL(key.url).pathname));
+        while (frames.length > 5) await cache.delete(frames.shift());
       });
       updates = update.catch(() => {});
       await update.catch(() => {});
@@ -46,8 +46,9 @@ self.addEventListener('fetch', event => {
   if (url.origin !== scope.origin) return;
   const path = url.pathname.slice(scope.pathname.length);
   const frame = /^data\/gfs-[0-9]{10}-[0-9]{3}-[a-f0-9]{12}\.bin$/.test(path);
-  if (!url.search && url.pathname.startsWith(scope.pathname) && (frame || path === 'data/manifest.json')) {
-    event.respondWith(dataRequest(request, frame));
+  const raster = /^data\/gfs-[0-9]{10}-[0-9]{3}-[a-f0-9]{12}-(?:wind|temperature|rain)\.png$/.test(path) && url.search === '?tile=0';
+  if (url.pathname.startsWith(scope.pathname) && (raster || (!url.search && (frame || path === 'data/manifest.json')))) {
+    event.respondWith(dataRequest(request, raster ? 'raster' : frame ? 'frame' : 'manifest'));
   } else if (request.mode === 'navigate' && url.pathname === scope.pathname) {
     event.respondWith(fetch(request).catch(async () => (await caches.open(shell)).match('./')));
   } else if (staticURLs.has(url.href)) {
