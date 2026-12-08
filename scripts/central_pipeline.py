@@ -116,12 +116,14 @@ def publish_catalog(site, fingerprint):
     path = '../../pocasi/data/atlas/'
     binary = {'format':'int16le','missing':-32768,'scale':0.1,'order':'north-to-south rows, west-to-east columns'}
     ocean = dict(forecast,id='open-meteo-marine',model=atlas['marine']['model'],regions={'world':atlas['regions']['world']},
-        layers=atlas['marine']['layers'],projection='EPSG:3857',gridProjection='EPSG:4326',config='../../pocasi/marine-config.json',
+        layers=atlas['marine']['layers'],
+        attribution='Open-Meteo Marine · includes ECMWF and Météo-France / E.U. Copernicus Marine Service products',
+        projection='EPSG:3857',gridProjection='EPSG:4326',config='../../pocasi/marine-config.json',
         rasterTemplate=path+'{generation}-world-{layer}-{index}.webp',
         numericTemplate=path+'{generation}-world-{layer}-values-{index}.bin',encoding=binary,
         currentVectorTemplate=path+'{generation}-world-current-vectors-{index}.bin',currentVectorUnit='m/s')
     docs = {
-        'manifest': {'atlas':path+'manifest.json','inputSha256':fingerprint,
+        'manifest': {'atlas':path+'manifest.json','atlasSnapshot':atlas,'inputSha256':fingerprint,
                     'endpoints':{name:name+'.json' for name in ('layers','models','radar','satellite','marine','cities','availability','health','licenses','inventory')}},
         'layers': {'forecast':forecast,'layers':[ *atlas['layers'],'isobars'],'numericLayers':atlas['numericLayers'],
                    'config':'../../pocasi/atlas-config.json','projection':'EPSG:3857','gridProjection':'EPSG:4326','format':'webp',

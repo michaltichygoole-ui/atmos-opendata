@@ -118,7 +118,7 @@ async function load(detail) {
       const values = await getJSON(url,controller.signal);
       if (!Array.isArray(values)) throw new Error('Invalid city frame');
       frames.set(url,values);
-      if (frames.size>18) frames.delete(frames.keys().next().value);
+      if (frames.size>(local ? 18 : 3)) frames.delete(frames.keys().next().value);
     }
     return frames.get(url);
   }

@@ -449,7 +449,7 @@ async function init() {
         const remote = new URL(index.atlas,directory);
         if (index.schemaVersion!==2 || remote.href!==new URL('manifest.json',base).href ||
             !/^\d{8}T\d{6}Z$/.test(index.generation)) throw new Error('Invalid central catalogue');
-        const result = await getJSON(remote,controller.signal);
+        const result = index.atlasSnapshot ?? await getJSON(remote,controller.signal);
         if (result.version!==index.generation) throw new Error('Mismatched central generation');
         return result;
       } catch {
@@ -464,7 +464,8 @@ async function init() {
       try {
         manifest = validateAtlas(data.value,config);
         if (manifest.marine) {
-          const palette = await getJSON(new URL('marine-config.json',location.href),controller.signal).catch(()=>({}));
+          const palette = manifest.marine.palette ??
+            await getJSON(new URL('marine-config.json',location.href),controller.signal).catch(()=>({}));
           const layers = Array.isArray(manifest.marine.layers) ?
             manifest.marine.layers.filter(id=>/^[a-z-]+$/.test(id) && Object.hasOwn(palette,id)) : [];
           manifest.marine = {...manifest.marine,layers};

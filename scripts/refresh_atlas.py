@@ -327,7 +327,7 @@ def render_marine(staging,version,indices,raw):
         uv = np.stack((speed*np.sin(angle),speed*np.cos(angle)),axis=-1).reshape(-1,2)
         (staging/f'{version}-world-current-vectors-{frame}.bin').write_bytes(products.vector_bytes(uv))
     return {'model':'Open-Meteo Marine','layers':list(marine.LAYERS),
-            'bounds':bounds,'spacing':10,'vectorLayer':'current-speed'}
+            'bounds':bounds,'spacing':10,'vectorLayer':'current-speed','palette':marine.LAYERS}
 
 
 def main():
