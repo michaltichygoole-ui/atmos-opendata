@@ -14,7 +14,7 @@ permissions:
   contents: read
   pages: read
 concurrency:
-  group: atmos-pages
+  group: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish && format('atmos-pages-preview-{0}', github.ref) || 'atmos-pages' }}
   cancel-in-progress: false
 jobs:
   prepare:

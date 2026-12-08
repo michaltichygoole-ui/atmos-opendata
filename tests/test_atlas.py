@@ -52,6 +52,15 @@ class AtlasRenderingTests(unittest.TestCase):
         self.assertFalse(mask[90,200])  # equatorial Africa
         self.assertTrue(mask[90,30])    # equatorial Pacific
 
+    def test_partial_marine_cells_fade_to_missing_neighbours(self):
+        surface, alpha = interpolate(np.array([[4.,np.nan],[4.,np.nan]]),
+                                     [0,0,1,1],(10,10),[1,0],[0,1],coastal=True)
+        self.assertAlmostEqual(surface[5,0],4)
+        self.assertGreater(alpha[5,0],alpha[5,1])
+        self.assertGreater(alpha[5,1],0)
+        self.assertTrue(np.isnan(surface[5,9]))
+        self.assertEqual(alpha[5,9],0)
+
     def test_only_transient_network_and_gateway_failures_are_retried(self):
         self.assertTrue(transient_error(URLError(TimeoutError())))
         self.assertTrue(transient_error(HTTPError('https://example.test',503,'busy',None,None)))

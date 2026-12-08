@@ -13,7 +13,7 @@ import urllib.request
 import numpy as np
 from PIL import Image
 
-from refresh_atlas import GRID, HOURS, ROOT, fetch_all, snapshots, transient_error
+from refresh_atlas import GRID, HOURS, LAYERS, fetch_all, snapshots, transient_error
 from refresh_marine import fetch_marine
 
 SCHEMA = 2
@@ -71,16 +71,27 @@ def validate_assets(atlas, items):
     for index,_ in enumerate(atlas['times']):
         for area,grid in atlas['regions'].items():
             prefix = f"{atlas['version']}-{area}"
-            for layer in [*atlas['layers'],'isobars',*(atlas['marine']['layers'] if area=='world' else [])]:
-                for suffix in ('png','webp'):
-                    if f'{prefix}-{layer}-{index}.{suffix}' not in items:
-                        raise ValueError(f'Missing {area}/{layer}/{index}.{suffix}')
+            atmospheric = [*atlas['layers'],'isobars']
+            fields = atmospheric + (atlas['marine']['layers'] if area=='world' else [])
+            for layer in fields:
+                variants = [layer]
+                if area!='czechia' and (layer=='isobars' or LAYERS.get(layer,{}).get('threshold') is not None):
+                    variants.append(layer+'-masked')
+                for name in variants:
+                    quadrants = ('',) if area=='world' else ('','-q0','-q1','-q2','-q3')
+                    for suffix in ('png','webp'):
+                        for quadrant in quadrants:
+                            filename = f'{prefix}-{name}-{index}{quadrant}.{suffix}'
+                            if filename not in items:
+                                raise ValueError(f'Missing {filename}')
             for field in [*atlas['numericLayers'],'vectors',*(atlas['marine']['layers'] if area=='world' else [])]:
                 field_name = field if field=='vectors' else field+'-values'
                 expected = grid['width']*grid['height']*(4 if field=='vectors' else 2)
                 if items.get(f'{prefix}-{field_name}-{index}.bin',{}).get('bytes')!=expected:
                     raise ValueError(f'Invalid binary shape for {area}/{field}/{index}')
         prefix = atlas['version']
+        if f'{prefix}-cities-{index}.json' not in items:
+            raise ValueError(f'Missing legacy city data at index {index}')
         if not all(f'{prefix}-{index}-city-{cell}.json' in items for cell in atlas['cityCells']):
             raise ValueError(f'Missing city data at index {index}')
         world = atlas['regions']['world']
@@ -105,15 +116,17 @@ def publish_catalog(site, fingerprint):
     path = '../../pocasi/data/atlas/'
     binary = {'format':'int16le','missing':-32768,'scale':0.1,'order':'north-to-south rows, west-to-east columns'}
     ocean = dict(forecast,id='open-meteo-marine',model=atlas['marine']['model'],regions={'world':atlas['regions']['world']},
-        layers=atlas['marine']['layers'],config='../../pocasi/marine-config.json',
+        layers=atlas['marine']['layers'],
+        attribution='Open-Meteo Marine · includes ECMWF and Météo-France / E.U. Copernicus Marine Service products',
+        projection='EPSG:3857',gridProjection='EPSG:4326',config='../../pocasi/marine-config.json',
         rasterTemplate=path+'{generation}-world-{layer}-{index}.webp',
         numericTemplate=path+'{generation}-world-{layer}-values-{index}.bin',encoding=binary,
         currentVectorTemplate=path+'{generation}-world-current-vectors-{index}.bin',currentVectorUnit='m/s')
     docs = {
-        'manifest': {'atlas':path+'manifest.json','inputSha256':fingerprint,
+        'manifest': {'atlas':path+'manifest.json','atlasSnapshot':atlas,'inputSha256':fingerprint,
                     'endpoints':{name:name+'.json' for name in ('layers','models','radar','satellite','marine','cities','availability','health','licenses','inventory')}},
         'layers': {'forecast':forecast,'layers':[ *atlas['layers'],'isobars'],'numericLayers':atlas['numericLayers'],
-                   'config':'../../pocasi/atlas-config.json','projection':'EPSG:3857','format':'webp',
+                   'config':'../../pocasi/atlas-config.json','projection':'EPSG:3857','gridProjection':'EPSG:4326','format':'webp',
                    'rasterTemplate':path+'{generation}-{area}-{layer}-{index}.webp',
                    'quadrantTemplate':path+'{generation}-{area}-{layer}-{index}-q{quadrant}.webp',
                    'numericTemplate':path+'{generation}-{area}-{layer}-values-{index}.bin',

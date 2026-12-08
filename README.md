@@ -56,3 +56,7 @@ This optional command uses the Open-Meteo request budget documented in [data sou
 ### Liquid Glass Edition
 
 Atmos Earth nabízí vyhledávání meteorologických vrstev a kombinace kompatibilních modelových map, izobar, měst a větru. Dokumentace obsahuje [design](docs/LIQUID_GLASS_DESIGN.md), [přehled vrstev](docs/WEATHER_LAYERS.md), [kombinování](docs/LAYER_COMPOSER.md) a [oceánské produkty](docs/OCEAN_DATA.md).
+
+### Central Weather Engine
+
+Jeden workflow sestavuje modelovou a oceánskou mapu, numerické mřížky, vektory i data měst pro web a nativní klienty. [Formáty a provoz](docs/CENTRAL_WEATHER_ENGINE.md) · [Integrace Flutteru](docs/FLUTTER_INTEGRATION.md)
