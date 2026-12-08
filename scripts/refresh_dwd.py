@@ -23,7 +23,7 @@ def catalog(raw, selected):
         if extent is None or bounds is None:
             continue
         interval = extent.text.split('/')
-        if len(interval) != 3 or not re.fullmatch(r'PT\d+[HM]', interval[2]):
+        if len(interval) != 3 or not re.fullmatch(r'(?:PT\d+[HM]|P\d+D)', interval[2]):
             continue
         url = legend.get(XLINK) if legend is not None else None
         output[name] = dict(interval=interval,

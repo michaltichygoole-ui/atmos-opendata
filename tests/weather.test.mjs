@@ -107,4 +107,8 @@ test('DWD overlays use advertised frame intervals and clip the future of observa
   assert.equal(times.at(-1),'2026-12-08T08:10:00Z');
   assert.equal(times.length,25);
   assert.deepEqual(dwdTimes([...interval.slice(0,2),'PT0M'],now,'radar'),[]);
+  const daily = ['2026-12-08T00:00:00Z','2026-12-11T00:00:00Z','P1D'];
+  assert.equal(dwdTimes(daily,now,'forecast')[0],daily[0]);
+  assert.equal(new URL(wmsURL(daily[0],'dwd:sample','https://example.test',{dim_ensemble_product:'Percentiles:50%'}))
+    .searchParams.get('dim_ensemble_product'),'Percentiles:50%');
 });

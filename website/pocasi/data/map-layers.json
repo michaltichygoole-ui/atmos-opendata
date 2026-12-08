@@ -115,6 +115,17 @@
       "kind": "forecast",
       "maxzoom": 7
     },
+    "UVI_Global_CL": {
+      "label": "dwdUv",
+      "kind": "forecast",
+      "maxzoom": 6
+    },
+    "Icon-eps_reg025_fd_sl_VMAX10M12H": {
+      "label": "dwdGusts",
+      "kind": "forecast",
+      "maxzoom": 6,
+      "dimensions": {"dim_ensemble_product":"Percentiles:50%"}
+    },
     "Satellite_worldmosaic_3km_world_ir108_3h": {
       "label": "dwdSatellite",
       "kind": "satellite",

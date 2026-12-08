@@ -7,9 +7,9 @@ export function wmtsURL(layer,time) {
   return layer.template.replace('{Time}',time).replace('{TileMatrixSet}',layer.matrix)
     .replace('{TileMatrix}','{z}').replace('{TileRow}','{y}').replace('{TileCol}','{x}');
 }
-export function wmsURL(time, layer = 'nexrad-n0q-wmst', endpoint = radarEndpoint) {
+export function wmsURL(time, layer = 'nexrad-n0q-wmst', endpoint = radarEndpoint, dimensions = {}) {
   const params = new URLSearchParams({service:'WMS', version:'1.1.1', request:'GetMap', layers:layer,
-    styles:'', format:'image/png', transparent:'true', srs:'EPSG:3857', width:256, height:256, time});
+    styles:'', format:'image/png', transparent:'true', srs:'EPSG:3857', width:256, height:256, time,...dimensions});
   return endpoint + '?' + params + '&bbox={bbox-epsg-3857}';
 }
 export function radarTimes(now) {
@@ -28,9 +28,9 @@ export function mercatorTileURL(url,x,y,z) {
 
 export function dwdTimes(interval, now, kind) {
   const [start,end] = interval.map(Date.parse);
-  const step = /^PT(\d+)(H|M)$/.exec(interval[2]);
-  if (!step || !Number.isFinite(start) || !Number.isFinite(end) || end < start || Number(step[1]) < 1) return [];
-  const delta = Number(step[1]) * (step[2] === 'H' ? 3600000 : 60000);
+  const step = /^P(T?)(\d+)(D|H|M)$/.exec(interval[2]);
+  if (!step || !Number.isFinite(start) || !Number.isFinite(end) || end < start || Number(step[2]) < 1) return [];
+  const delta = Number(step[2]) * ({D:86400000,H:3600000,M:60000})[step[3]];
   const numberOfFrames = Math.floor((end-start)/delta);
   const find = value => Math.max(0,Math.min(numberOfFrames,Math.floor((value-start)/delta)));
   const last = find(kind === 'forecast' ? now + 48*3600000 : now);
@@ -55,7 +55,7 @@ export const weatherLayerProviders = {
   },
   dwd:{
     frames:layer => dwdTimes(layer.interval,Date.now(),layer.kind),
-    tile:(layer,time) => ({url:wmsURL(time,'dwd:' + layer.id,dwdEndpoint),maxzoom:layer.maxzoom,
+    tile:(layer,time) => ({url:wmsURL(time,'dwd:' + layer.id,dwdEndpoint,layer.dimensions),maxzoom:layer.maxzoom,
       bounds:layer.bounds.map((value,i) => Math.max(i % 2 ? -85.051129 : -180,Math.min(i % 2 ? 85.051129 : 180,value))),
       attribution:'Deutscher Wetterdienst · GeoNutzV'}),
   },

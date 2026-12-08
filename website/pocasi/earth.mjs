@@ -229,7 +229,7 @@ async function refreshDwdTimes() {
       const id = extent.parentElement.querySelector(':scope > Name')?.textContent?.replace(/^dwd:/,'');
       const item = dwd.get(id);
       const interval = extent.textContent.trim().split('/');
-      if (item && /^PT\d+[HM]$/.test(interval[2])) item.interval = interval;
+      if (item && /^(?:PT\d+[HM]|P\d+D)$/.test(interval[2])) item.interval = interval;
     }
     const selected = dwd.get(layer.value);
     const recent = selected && weatherLayerProviders.dwd.frames(selected);
@@ -279,7 +279,8 @@ function activateLayer(requestedTime) {
   updateLegend();
   if (activeTimes.length) {
     const requested = activeTimes.findIndex(time => Date.parse(time) === Date.parse(requestedTime));
-    const upcoming = layers[id] || german?.kind === 'forecast' ? activeTimes.findIndex(time => Date.parse(time) >= Date.now()) : -1;
+    const upcoming = german?.kind === 'forecast' && german.interval[2] === 'P1D' ? 0 :
+      layers[id] || german?.kind === 'forecast' ? activeTimes.findIndex(time => Date.parse(time) >= Date.now()) : -1;
     changeFrame(requested >= 0 ? requested : upcoming >= 0 ? upcoming : activeTimes.length - 1);
   } else {
     timelineIndex = -1;
