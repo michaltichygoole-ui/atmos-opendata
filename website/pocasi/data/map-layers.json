@@ -1,0 +1,135 @@
+{
+  "gfs": {
+    "wind": {
+      "key": "wind",
+      "unit": "wind",
+      "scale": 3.6,
+      "stops": [
+        [0, "#1c4963"],
+        [5, "#3692a2"],
+        [10, "#78cab0"],
+        [20, "#edc473"],
+        [32, "#ec7568"]
+      ]
+    },
+    "temperature": {
+      "key": "temperature",
+      "unit": "temperature",
+      "scale": 1,
+      "stops": [
+        [-40, "#674ab4"],
+        [-20, "#466cca"],
+        [0, "#90cccc"],
+        [15, "#edcf73"],
+        [30, "#eb8553"],
+        [45, "#ad3665"]
+      ]
+    },
+    "rain": {
+      "key": "precipitation",
+      "unit": "precipitation",
+      "scale": 1,
+      "suffix": " / 6 h",
+      "stops": [
+        [0, "#192a47"],
+        [1, "#3774af"],
+        [5, "#41bdbd"],
+        [20, "#9bce64"],
+        [50, "#efd375"],
+        [100, "#e8826c"]
+      ]
+    }
+  },
+  "gibs": {
+    "VIIRS_NOAA20_CorrectedReflectance_TrueColor": "satellite",
+    "IMERG_Precipitation_Rate_30min": "imerg",
+    "GHRSST_L4_MUR_Sea_Surface_Temperature": "sea",
+    "MODIS_Terra_Aerosol_Optical_Depth_3km": "aerosols"
+  },
+  "gibsLegends": {
+    "IMERG_Precipitation_Rate_30min": [
+      {
+        "source": "GPM_Precipitation_Rate",
+        "title": "Rain Rate",
+        "unit": "precipitation",
+        "suffix": "/h",
+        "stops": [
+          [0.2, "#009424"],
+          [1.0, "#c3e400"],
+          [2.0, "#ffb006"],
+          [5.0, "#ff4730"],
+          [20.0, "#9c0000"]
+        ]
+      },
+      {
+        "source": "GPM_Precipitation_Rate",
+        "title": "Snow Rate",
+        "unit": "precipitation",
+        "suffix": "/h",
+        "stops": [
+          [0.2, "#8febf1"],
+          [1.0, "#4f73c4"],
+          [2.0, "#4048d2"],
+          [5.0, "#5f2fe4"],
+          [20.0, "#770792"]
+        ]
+      }
+    ],
+    "GHRSST_L4_MUR_Sea_Surface_Temperature": [
+      {
+        "source": "GHRSST_Sea_Surface_Temperature",
+        "title": "Sea Surface Temperature",
+        "unit": "temperature",
+        "suffix": "",
+        "stops": [
+          [8.0, "#1e124e"],
+          [16.0, "#2ea3ef"],
+          [24.0, "#ffb400"]
+        ]
+      }
+    ]
+  },
+  "dwd": {
+    "Radar_wn-analysis_1x1km_ger": {
+      "label": "dwdRadar",
+      "kind": "radar",
+      "maxzoom": 8
+    },
+    "Icon_reg025_fd_sl_PMSL": {
+      "label": "dwdPressure",
+      "kind": "forecast",
+      "maxzoom": 6
+    },
+    "Icon_reg025_fd_sl_T2M": {
+      "label": "dwdTemperature",
+      "kind": "forecast",
+      "maxzoom": 6
+    },
+    "Icon-eu_reg00625_fd_sl_TOTPREC01H": {
+      "label": "dwdRain",
+      "kind": "forecast",
+      "maxzoom": 7
+    },
+    "Icon-eu_reg00625_fd_sl_TOTSNOW": {
+      "label": "dwdSnow",
+      "kind": "forecast",
+      "maxzoom": 7
+    },
+    "UVI_Global_CL": {
+      "label": "dwdUv",
+      "kind": "forecast",
+      "maxzoom": 6
+    },
+    "Icon-eps_reg025_fd_sl_VMAX10M12H": {
+      "label": "dwdGusts",
+      "kind": "forecast",
+      "maxzoom": 6,
+      "dimensions": {"dim_ensemble_product":"Percentiles:50%"}
+    },
+    "Satellite_worldmosaic_3km_world_ir108_3h": {
+      "label": "dwdSatellite",
+      "kind": "satellite",
+      "maxzoom": 7
+    }
+  }
+}

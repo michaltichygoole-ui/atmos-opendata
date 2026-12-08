@@ -140,6 +140,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         rows = list(pool.map(lambda s: health(s, args.probe_origin, previous, now), sources))
     publish(args.out, sources, rows, now, args.base_url)
+    return args.out
 
 if __name__ == '__main__':
-    main()
+    from render_gfs import render as render_gfs
+    render_gfs(main() / "pocasi" / "data")

@@ -1,3 +1,8 @@
+import {getFavorites, samePlace, toggleFavorite} from './favorites.mjs';
+import {t, locale, language} from './i18n.mjs';
+import {formatMeasure} from './units.mjs';
+import {dwdCapabilities, radarBounds, weatherLayerProviders} from './layers.mjs';
+import {getJSON} from './forecast.mjs';
 import {FRAME_BYTES, validateManifest, sample, advance, boundedFetch} from './grid.mjs';
 
 const element = id => document.getElementById(id);
@@ -9,28 +14,25 @@ const particles = element('particles');
 const step = element('step');
 const play = element('play');
 const status = element('grid-status');
-const field = element('field');
 const flow = element('flow');
-const raster = field.getContext('2d');
 const trails = flow.getContext('2d');
-const date = new Intl.DateTimeFormat('cs-CZ', {day:'numeric', month:'numeric', hour:'2-digit',
+const date = new Intl.DateTimeFormat(locale, {day:'numeric', month:'numeric', hour:'2-digit',
   minute:'2-digit', timeZone:'UTC', timeZoneName:'short'});
-const number = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits:1});
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const layers = {
-  wind:{unit:'m/s', title:'Vítr v 10 m', stops:[[0,'#1c4963'],[5,'#3692a2'],[10,'#78cab0'],[20,'#edc473'],[32,'#ec7568']]},
-  temperature:{unit:'°C', title:'Teplota ve 2 m', stops:[[-40,'#674ab4'],[-20,'#466cca'],[0,'#90cccc'],[15,'#edcf73'],[30,'#eb8553'],[45,'#ad3665']]},
-  rain:{unit:'mm / 6 h', title:'Úhrn srážek', stops:[[0,'#192a47'],[1,'#3774af'],[5,'#41bdbd'],[20,'#9bce64'],[50,'#efd375'],[100,'#e8826c']]},
-};
-for (const config of Object.values(layers)) {
-  config.colors = config.stops.map(([, hex]) => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)));
-}
-if (Object.hasOwn(layers, query.get('layer')) || query.get('layer') === 'none') layer.value = query.get('layer');
-if (motion.matches) particles.checked = false;
+let layers = {};
+let catalog = {};
+let nasa = new Map();
+const dwd = new Map();
+let dwdChecked = false;
+let rasterRevision = 0;
+const speed = element('playback-speed');
+if (motion.matches || matchMedia('(pointer:coarse)').matches) particles.checked = false;
 
-let manifest, view, request, redrawRequest, animation, timer;
+let manifest, view, request, animation, timer;
 let selected = window.atmosInitialPlace;
 let frameIndex = -1;
+let timelineIndex = -1;
+let activeTimes = [];
 let moving = false;
 let population = [];
 const cache = new Map();
@@ -41,60 +43,54 @@ function pointValue(lat, lon) {
     : sample(view, layer.value === 'temperature' ? 2 : 3, lat, lon);
 }
 
-function color(value, config) {
-  const {stops, colors} = config;
-  let index = 0;
-  while (index < stops.length - 2 && value > stops[index + 1][0]) index++;
-  const start = stops[index][0], end = stops[index + 1][0];
-  const ratio = Math.max(0, Math.min(1, (value - start) / (end - start)));
-  return colors[index].map((component, k) => component + (colors[index + 1][k] - component) * ratio);
-}
-
 function updatePoint() {
   const config = layers[layer.value];
   const value = config && selected && pointValue(selected.latitude, selected.longitude);
   element('grid-point').textContent = Number.isFinite(value)
-    ? `NOAA GFS · ${config.title}: ${number.format(value)} ${config.unit} · ${date.format(new Date(manifest.frames[frameIndex].valid))}`
+    ? `NOAA GFS · ${t(config.key)}: ${formatMeasure(value * config.scale,config.unit,locale,config.suffix)} · ${date.format(new Date(manifest.frames[frameIndex].valid))}`
     : '';
 }
 
 function updateLegend() {
-  const config = layers[layer.value];
-  element('legend').replaceChildren(...(config?.stops ?? []).map(([value, hex], index) => {
-    const swatch = document.createElement('span');
-    swatch.style.setProperty('--swatch', hex);
-    swatch.textContent = `${index === config.stops.length - 1 ? '≥' : ''}${value} ${config.unit}`;
-    return swatch;
-  }));
-  particles.disabled = layer.value !== 'wind' || motion.matches;
+  const id = layer.value;
+  const config = layers[id];
+  const legend = element('legend');
+  legend.replaceChildren();
+  const swatch = (value,hex,settings) => {
+    const item = document.createElement('span');
+    item.style.setProperty('--swatch',hex);
+    item.textContent = settings.unit ? formatMeasure(value * (settings.scale ?? 1),settings.unit,locale,settings.suffix) :
+      value + ' dBZ';
+    return item;
+  };
+  if (config) legend.append(...config.stops.map(([value,hex]) => swatch(value,hex,config)));
+  for (const group of catalog.gibsLegends?.[id] ?? []) {
+    const row = document.createElement('div');
+    row.className = 'legend-row';
+    const title = document.createElement('b');
+    title.textContent = t(({ 'Rain Rate':'rain','Snow Rate':'snow','Sea Surface Temperature':'seaShort' })[group.title]) || group.title;
+    row.append(title,...group.stops.map(([value,hex]) => swatch(value,hex,group)));
+    legend.append(row);
+  }
+  const link = nasa.get(id)?.legend || dwd.get(id)?.legend || (id === 'radar' ?
+    'https://mesonet.agron.iastate.edu/docs/nexrad_composites/' : undefined);
+  if (link) {
+    const source = document.createElement('a');
+    source.href = link;
+    source.textContent = t(id === 'radar' ? 'radarLegend' : dwd.has(id) ? 'dwdLegend' : 'nasaLegend');
+    legend.append(source);
+  }
+  particles.disabled = id !== 'wind' || motion.matches;
   updatePoint();
 }
 
-function paint() {
-  redrawRequest = undefined;
-  const width = field.clientWidth, height = field.clientHeight;
-  if (!width || !height || !map) return;
-  field.width = Math.ceil(width / 6);
-  field.height = Math.ceil(height / 6);
-  const config = layers[layer.value];
-  field.style.opacity = opacity.value / 100;
-  if (!view || !config || moving) return;
-  const image = raster.createImageData(field.width, field.height);
-  for (let y = 0; y < field.height; y++) {
-    for (let x = 0; x < field.width; x++) {
-      const {lat,lng} = map.unproject((x + .5) * width / field.width, (y + .5) * height / field.height);
-      const value = pointValue(lat, lng);
-      if (!Number.isFinite(value) || (layer.value === 'rain' && value < .1)) continue;
-      const i = (y * field.width + x) * 4;
-      image.data.set(color(value, config), i);
-      image.data[i + 3] = 220;
-    }
-  }
-  raster.putImageData(image, 0, 0);
-}
-
-function schedulePaint() {
-  if (!redrawRequest) redrawRequest = requestAnimationFrame(paint);
+function setRaster(tile) {
+  const revision = ++rasterRevision;
+  map?.raster(tile,Number(opacity.value)/100,() => {
+    if (revision !== rasterRevision) return;
+    status.textContent += status.textContent.includes(' ⚠ ') ? '' :
+      (' ⚠ ' + t('tileError'));
+  });
 }
 
 function enabled() {
@@ -123,7 +119,7 @@ function draw(now) {
     trails.fillRect(0, 0, width, height);
     trails.globalCompositeOperation = 'source-over';
     trails.lineWidth = 1;
-    const count = Math.min(1600, Math.max(150, Math.round(width * height / 850)));
+    const count = Math.min(850, Math.max(100, Math.round(width * height / 1500)));
     if (population.length !== count) population = Array.from({length:count}, () => spawn(width, height));
     const seconds = Math.min(16000, 3800 / 2 ** (map.zoom() - 3));
     for (const p of population) {
@@ -161,13 +157,41 @@ function resetParticles() {
 }
 
 async function changeFrame(index) {
-  if (!manifest || index < 0 || index >= manifest.frames.length) return;
+  const time = activeTimes[index];
+  if (!time) return;
+  step.value = index;
+  timelineIndex = index;
   request?.abort();
   const controller = new AbortController();
   request = controller;
+  const id = layer.value;
+  const source = nasa.get(id);
+  const stamp = time.length === 10 ? time : date.format(new Date(time));
+  element('valid').textContent = stamp;
+  if (source) {
+    status.textContent = 'NASA EOSDIS GIBS · ' + (catalog.gibs[id] ? t(catalog.gibs[id]) : source.title);
+    setRaster(weatherLayerProviders.nasa.tile(source,time));
+    return;
+  }
+  const german = dwd.get(id);
+  if (german) {
+    status.textContent = 'DWD · ' + t(german.label) + (Date.parse(time) < Date.now() - 3*3600000 && german.kind === 'forecast' ?
+      ' · ' + t('pastModel') : '');
+    setRaster(weatherLayerProviders.dwd.tile(german,time));
+    return;
+  }
+  if (id === 'radar') {
+    status.textContent = 'NOAA NEXRAD · Iowa Environmental Mesonet · ' + t('radar');
+    setRaster(weatherLayerProviders.radar.tile(time));
+    return;
+  }
   const frame = manifest.frames[index];
-  step.value = index;
-  status.textContent = 'Načítám časový krok GFS…';
+  const stale = Date.parse(frame.valid) < Date.now() || Date.now() - Date.parse(manifest.run) > 24 * 3600000;
+  status.textContent = `NOAA GFS · 1° · ${t('run')} ${date.format(new Date(manifest.run))} · ${t(stale ? 'pastModel' : 'model')}`;
+  setRaster(weatherLayerProviders.gfs.tile(frame,id));
+  view = undefined;
+  updatePoint();
+  resetParticles();
   try {
     let candidate = cache.get(index);
     if (!candidate) {
@@ -183,113 +207,231 @@ async function changeFrame(index) {
     if (cache.size > 2) cache.delete(cache.keys().next().value);
     view = candidate;
     frameIndex = index;
-    element('valid').textContent = date.format(new Date(frame.valid));
-    const stale = Date.parse(frame.valid) < Date.now() ||
-      Date.now() - Date.parse(manifest.run) > 24 * 3600000;
-    status.textContent = `NOAA GFS · 1° · běh ${date.format(new Date(manifest.run))} · ${stale ? 'Dřívější modelová předpověď' : 'Modelová předpověď'}`;
     updatePoint();
-    schedulePaint();
     resetParticles();
   } catch {
-    if (controller.signal.aborted) return;
-    stopPlayback();
-    if (frameIndex >= 0) step.value = frameIndex;
-    status.textContent = frameIndex >= 0 ? 'Krok je nedostupný. Zůstává poslední načtená předpověď.' : 'Mřížku GFS se nepodařilo načíst.';
+    // The independently rendered raster remains visible if point vectors fail.
+  }
+}
+
+function insideRadar(bounds = radarBounds) {
+  const [west,south,east,north] = bounds;
+  return selected && selected.longitude >= west && selected.longitude <= east &&
+    selected.latitude >= south && selected.latitude <= north;
+}
+async function refreshDwdTimes() {
+  if (dwdChecked) return;
+  dwdChecked = true;
+  try {
+    const bytes = await boundedFetch(dwdCapabilities,3_000_000,new AbortController().signal);
+    const xml = new DOMParser().parseFromString(new TextDecoder().decode(bytes),'application/xml');
+    for (const extent of xml.querySelectorAll('Layer > Extent[name="time"]')) {
+      const id = extent.parentElement.querySelector(':scope > Name')?.textContent?.replace(/^dwd:/,'');
+      const item = dwd.get(id);
+      const interval = extent.textContent.trim().split('/');
+      if (item && /^(?:PT\d+[HM]|P\d+D)$/.test(interval[2])) item.interval = interval;
+    }
+    const selected = dwd.get(layer.value);
+    const recent = selected && weatherLayerProviders.dwd.frames(selected);
+    if (recent?.length && recent.at(-1) !== activeTimes.at(-1)) activateLayer();
+  } catch {
+    // The small bundled catalogue still supports transparent timestamps offline.
+  }
+}
+
+function syncLayerChips() {
+  const selector = element('layer-chips');
+  const radar = dwd.get('Radar_wn-analysis_1x1km_ger');
+  const localRadar = insideRadar() ? 'radar' : radar && insideRadar(radar.bounds) ? radar.id : null;
+  const imerg = 'IMERG_Precipitation_Rate_30min';
+  const satellite = 'VIIRS_NOAA20_CorrectedReflectance_TrueColor';
+  const items = [['wind','wind'],['temperature','temperature'],[localRadar ?? (nasa.has(imerg) ? imerg : 'rain'),
+    localRadar ? 'radarShort' : 'precipitation'],[satellite,'satelliteShort']];
+  selector.replaceChildren(...items.filter(([id]) => [...layer.options].some(option => option.value === id)).map(([id,label]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = t(label);
+    button.setAttribute('aria-pressed',String(id === layer.value));
+    button.addEventListener('click',() => {
+      layer.value = id;
+      activateLayer();
+      selector.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    return button;
+  }));
+}
+
+function activateLayer(requestedTime) {
+  stopPlayback();
+  syncLayerChips();
+  request?.abort();
+  resetParticles();
+  const id = layer.value;
+  const source = nasa.get(id);
+  const german = dwd.get(id);
+  if (german) refreshDwdTimes();
+  activeTimes = source ? weatherLayerProviders.nasa.frames(source) : german ?
+    weatherLayerProviders.dwd.frames(german) : id === 'radar' ?
+    weatherLayerProviders.radar.frames(Date.now()) : layers[id] ? weatherLayerProviders.gfs.frames(manifest) : [];
+  step.max = Math.max(0,activeTimes.length - 1);
+  step.disabled = play.disabled = activeTimes.length < 2;
+  speed.disabled = play.disabled;
+  updateLegend();
+  if (activeTimes.length) {
+    const requested = activeTimes.findIndex(time => Date.parse(time) === Date.parse(requestedTime));
+    const upcoming = german?.kind === 'forecast' && german.interval[2] === 'P1D' ? 0 :
+      layers[id] || german?.kind === 'forecast' ? activeTimes.findIndex(time => Date.parse(time) >= Date.now()) : -1;
+    changeFrame(requested >= 0 ? requested : upcoming >= 0 ? upcoming : activeTimes.length - 1);
+  } else {
+    timelineIndex = -1;
+    element('valid').textContent = '';
+    status.textContent = id === 'none' ? '' : t('unavailable');
+    setRaster(undefined);
   }
 }
 
 function stopPlayback() {
   clearInterval(timer);
   timer = undefined;
-  play.textContent = 'Přehrát';
+  play.textContent = t('play');
 }
 
 play.addEventListener('click', () => {
   if (timer) {stopPlayback(); return;}
-  play.textContent = 'Pozastavit';
-  changeFrame((Number(step.value) + 1) % manifest.frames.length);
-  timer = setInterval(() => changeFrame((Number(step.value) + 1) % manifest.frames.length), 3000);
+  play.textContent = t('pause');
+  const next = () => changeFrame((Number(step.value) + 1) % activeTimes.length);
+  next();
+  timer = setInterval(next, Number(speed.value));
 });
 step.addEventListener('input', () => {stopPlayback(); changeFrame(Number(step.value));});
-layer.addEventListener('change', () => {updateLegend(); schedulePaint(); resetParticles();});
-opacity.addEventListener('input', () => {field.style.opacity = opacity.value / 100;});
+layer.addEventListener('change', () => activateLayer());
+speed.addEventListener('change', () => {if (timer) {stopPlayback(); play.click();}});
+opacity.addEventListener('input', () => map?.opacity(Number(opacity.value) / 100));
 particles.addEventListener('change', resetParticles);
 motion.addEventListener('change', () => {updateLegend(); resetParticles();});
+document.addEventListener('atmos:units',updateLegend);
 document.addEventListener('visibilitychange', () => {if (document.hidden) stopPlayback(); resetParticles();});
-map?.on('movestart', () => {moving = true; raster.clearRect(0,0,field.width,field.height); resetParticles();});
-map?.on('moveend resize', () => {moving = false; schedulePaint(); resetParticles();});
-new ResizeObserver(schedulePaint).observe(element('map'));
-updateLegend();
+map?.on('movestart', () => {moving = true; resetParticles();});
+map?.on('moveend resize', () => {moving = false; resetParticles();});
 
-const key = 'atmos-earth-favorites';
-const getFavorites = () => {
-  try {
-    const stored = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(stored) ? stored.filter(p => p && Number.isFinite(p.latitude) &&
-      Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180).slice(0,12) : [];
-  } catch {return [];}
-};
-function samePlace(a,b) {
-  return a && b && Math.abs(a.latitude - b.latitude) < .001 && Math.abs(a.longitude - b.longitude) < .001;
-}
 function renderFavorites() {
   const select = element('favorites');
   const favorites = getFavorites();
-  select.replaceChildren(new Option('Oblíbená místa', ''), ...favorites.map((p,i) =>
+  select.replaceChildren(new Option(t('favorites'), ''), ...favorites.map((p,i) =>
     new Option(typeof p.name === 'string' ? p.name : `${p.latitude.toFixed(2)}, ${p.longitude.toFixed(2)}`, i)));
   select.hidden = !favorites.length;
   const saved = favorites.some(p => samePlace(p, selected));
   element('favorite').setAttribute('aria-pressed', saved);
-  element('favorite').textContent = saved ? 'Odebrat místo' : 'Uložit místo';
+  element('favorite').textContent = saved ? t('remove') : t('favorite');
 }
-document.addEventListener('atmos:place', event => {selected = event.detail; updatePoint(); renderFavorites();});
+document.addEventListener('atmos:place', event => {
+  selected = event.detail;
+  updatePoint();
+  renderFavorites();
+  const active = dwd.get(layer.value);
+  if ((layer.value === 'radar' && !insideRadar()) || (active?.kind === 'radar' && !insideRadar(active.bounds))) {
+    layer.value = nasa.has('IMERG_Precipitation_Rate_30min') ? 'IMERG_Precipitation_Rate_30min' : 'none';
+    activateLayer();
+  }
+  const radar = [...layer.options].find(option => option.value === 'radar');
+  if (radar) radar.disabled = !insideRadar();
+  for (const option of layer.options) {
+    const item = dwd.get(option.value);
+    if (item?.kind === 'radar') option.disabled = !insideRadar(item.bounds);
+  }
+  syncLayerChips();
+});
+document.addEventListener('atmos:place-name', event => {selected = event.detail; renderFavorites();});
 element('favorite').addEventListener('click', () => {
   if (!selected) return;
-  const favorites = getFavorites();
-  const next = favorites.some(p => samePlace(p, selected)) ?
-    favorites.filter(p => !samePlace(p, selected)) : [selected, ...favorites].slice(0,12);
-  try {localStorage.setItem(key, JSON.stringify(next)); renderFavorites();}
-  catch {element('action-status').textContent = 'Místo se v prohlížeči nepodařilo uložit.';}
+  if (toggleFavorite(selected)) renderFavorites();
+  else element('action-status').textContent = t('storageError');
 });
 element('favorites').addEventListener('change', event => {
   if (!event.target.value) return;
   const p = getFavorites()[Number(event.target.value)];
-  if (p) window.atmosSelectPlace(p.latitude,p.longitude,p.name);
+  if (p) {
+    element('place-menu').open = false;
+    window.atmosSelectPlace(p.latitude,p.longitude,p);
+  }
 });
 element('locate').addEventListener('click', () => {
-  if (!navigator.geolocation) {element('action-status').textContent = 'Poloha není dostupná.'; return;}
+  if (!navigator.geolocation) {element('action-status').textContent = t('locationUnavailable'); return;}
   navigator.geolocation.getCurrentPosition(({coords}) => {
     element('action-status').textContent = '';
-    window.atmosSelectPlace(coords.latitude,coords.longitude,'Moje poloha');
-  }, () => {element('action-status').textContent = 'Poloha není dostupná.';}, {timeout:8000});
+    window.atmosSelectPlace(coords.latitude,coords.longitude);
+  }, () => {element('action-status').textContent = t('locationUnavailable');}, {timeout:8000});
 });
 element('share').addEventListener('click', async () => {
   if (!selected) return;
   const url = new URL(location.pathname, location.origin);
-  url.search = new URLSearchParams({lat:selected.latitude.toFixed(5), lon:selected.longitude.toFixed(5),
+  url.search = new URLSearchParams({lang:language,lat:selected.latitude.toFixed(5), lon:selected.longitude.toFixed(5),
     zoom:Math.min(18, map?.zoom() ?? 3.5).toFixed(2), layer:layer.value, model:'gfs'});
-  if (manifest && frameIndex >= 0) url.searchParams.set('time', manifest.frames[frameIndex].valid);
+  if (timelineIndex >= 0) url.searchParams.set('time',activeTimes[timelineIndex]);
   try {
     if (navigator.share) await navigator.share({title:'Atmos Earth', url:url.href});
-    else {await navigator.clipboard.writeText(url.href); element('action-status').textContent = 'Odkaz zkopírován.';}
+    else {await navigator.clipboard.writeText(url.href); element('action-status').textContent = t('copied');}
   } catch (error) {
-    if (error.name !== 'AbortError') element('action-status').textContent = 'Odkaz se nepodařilo sdílet.';
+    if (error.name !== 'AbortError') element('action-status').textContent = t('shareError');
   }
 });
 renderFavorites();
 
 async function start() {
   const controller = new AbortController();
-  try {
-    const bytes = await boundedFetch(new URL('data/manifest.json', location.href), 16384, controller.signal);
-    manifest = validateManifest(JSON.parse(new TextDecoder().decode(bytes)));
-    step.max = manifest.frames.length - 1;
-    step.disabled = false;
-    play.disabled = false;
-    const requested = manifest.frames.findIndex(frame => Date.parse(frame.valid) === Date.parse(query.get('time')));
-    const upcoming = manifest.frames.findIndex(frame => Date.parse(frame.valid) >= Date.now());
-    await changeFrame(requested >= 0 ? requested : upcoming >= 0 ? upcoming : manifest.frames.length - 1);
-  } catch {status.textContent = 'Globální data jsou nedostupná. Bodová předpověď je dostupná pod mapou.';}
+  const local = file => new URL('./data/' + file,location.href);
+  const [config, nasaCatalog, dwdCatalog, gfs] = await Promise.allSettled([
+    getJSON(local('map-layers.json'),controller.signal),
+    getJSON(local('gibs.json'),controller.signal),
+    getJSON(local('dwd.json'),controller.signal),
+    boundedFetch(local('manifest.json'),16384,controller.signal).then(bytes =>
+      validateManifest(JSON.parse(new TextDecoder().decode(bytes)))),
+  ]);
+  if (config.status === 'fulfilled') {
+    catalog = config.value;
+    layers = catalog.gfs;
+  }
+  if (gfs.status === 'fulfilled') manifest = gfs.value;
+  if (nasaCatalog.status === 'fulfilled') nasa = new Map(nasaCatalog.value.layers.map(item => [item.id,item]));
+  if (dwdCatalog.status === 'fulfilled') for (const [id,settings] of Object.entries(catalog.dwd ?? {})) {
+    const item = dwdCatalog.value.layers[id];
+    if (item) dwd.set(id,{...settings,...item,id});
+  }
+  const requested = query.get('layer') || 'wind';
+  const base = [...layer.options];
+  const radar = new Option(t('radar'),'radar');
+  radar.disabled = !insideRadar();
+  base.push(radar);
+  for (const [id,item] of dwd) {
+    const option = new Option('DWD · ' + t(item.label),id);
+    option.disabled = item.kind === 'radar' && !insideRadar(item.bounds);
+    base.push(option);
+  }
+  for (const [id,label] of Object.entries(catalog.gibs ?? {})) {
+    if (nasa.has(id)) base.push(new Option(t(label),id));
+  }
+  const refreshOptions = (term = '', chosen = layer.value) => {
+    const list = [...base];
+    const query = term.trim().toLowerCase();
+    for (const item of nasa.values()) {
+      if (list.some(option => option.value === item.id)) continue;
+      if (item.id === chosen || (query && item.title.toLowerCase().includes(query) && list.length < 26)) {
+        list.push(new Option('NASA · ' + item.title,item.id));
+      }
+    }
+    layer.replaceChildren(...list);
+    layer.value = list.some(option => option.value === chosen) ? chosen : 'none';
+  };
+  const requestedDwd = dwd.get(requested);
+  refreshOptions('',((requested === 'radar' && !insideRadar()) ||
+    (requestedDwd?.kind === 'radar' && !insideRadar(requestedDwd.bounds))) ?
+    (nasa.has('IMERG_Precipitation_Rate_30min') ? 'IMERG_Precipitation_Rate_30min' : 'none') : requested);
+  const search = element('nasa-search');
+  search.placeholder = t('nasaSearch');
+  search.setAttribute('aria-label',t('nasaSearch'));
+  search.hidden = !nasa.size;
+  search.addEventListener('input',() => refreshOptions(search.value));
+  activateLayer(query.get('time'));
 }
 start();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
