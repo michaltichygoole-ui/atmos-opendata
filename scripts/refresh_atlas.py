@@ -1,0 +1,204 @@
+"""Fetch bounded Open-Meteo grids and render Web Mercator map overlays for GitHub Pages."""
+import argparse
+import datetime as dt
+import json
+import math
+from pathlib import Path
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+LAYERS = json.loads((ROOT / 'website/pocasi/atlas-config.json').read_text())
+FIELDS = tuple(dict.fromkeys([*(layer['field'] for layer in LAYERS.values()), 'wind_direction_10m']))
+UNITS = {layer['field']: layer['unit'] for layer in LAYERS.values()} | {'wind_direction_10m':'°'}
+BATCH = 48
+# Up to 48 locations × 1.2 variable weight every 7 seconds, below 600 weighted calls/minute.
+BATCH_INTERVAL = 7
+HOURS = 27
+GRID = {
+    'world': (list(range(80,-81,-10)), list(range(-180,180,10)), [-180,-85.05112878,180,85.05112878], (512,512)),
+    'europe': (list(range(60,41,-1)), list(range(-9,24)), [-9,42,23,60], (512,420)),
+    'czechia': ([i/4 for i in range(206,193,-1)], [i/4 for i in range(46,79)], [11.5,48.5,19.5,51.5], (420,300)),
+}
+
+
+def query(points, origin, start):
+    params = {'latitude':','.join(str(p[0]) for p in points), 'longitude':','.join(str(p[1]) for p in points),
+              'timezone':'GMT', 'start_hour':start.strftime('%Y-%m-%dT%H:00'),
+              'end_hour':(start+dt.timedelta(hours=HOURS-1)).strftime('%Y-%m-%dT%H:00'),
+              'timeformat':'unixtime', 'elevation':','.join('nan' for _ in points),
+              'models':'ecmwf_ifs025', 'hourly':','.join(FIELDS)}
+    request = urllib.request.Request('https://api.open-meteo.com/v1/forecast?' + urllib.parse.urlencode(params),
+                                    headers={'User-Agent':'Atmos OpenData (' + origin + ')'})
+    with urllib.request.urlopen(request,timeout=22) as response:
+        payload = response.read(2_000_001)
+    if len(payload) > 2_000_000:
+        raise ValueError('Open-Meteo response exceeds size limit')
+    data = json.loads(payload)
+    if len(points) == 1 and isinstance(data,dict):
+        data = [data]
+    if not isinstance(data,list) or len(data) != len(points):
+        raise ValueError('Open-Meteo returned a different location count')
+    reference = data[0].get('hourly',{}).get('time')
+    if not isinstance(reference,list) or len(reference) != HOURS or reference[0] != int(start.timestamp()) or any(
+        not isinstance(stamp,int) or stamp - reference[0] != i*3600 for i,stamp in enumerate(reference)
+    ):
+        raise ValueError('Unexpected forecast timeline')
+    for point, entry in zip(points,data):
+        if abs(entry['latitude'] - point[0]) > .6 or abs((entry['longitude'] - point[1] + 180)%360-180) > .6:
+            raise ValueError('Point order or coordinates do not match request')
+        hourly = entry.get('hourly',{})
+        units = entry.get('hourly_units',{})
+        if hourly.get('time') != reference or any(
+            units.get(key) != unit or not isinstance(hourly.get(key),list) or len(hourly[key]) != HOURS
+            for key,unit in UNITS.items()
+        ):
+            raise ValueError('The upstream timeline or units changed')
+    return reference, np.array([[entry['hourly'][key] for key in FIELDS] for entry in data],dtype=np.float32)
+
+
+def fetch_all(origin):
+    coordinates = list(dict.fromkeys((lat,lon) for lats,lons,_,_ in GRID.values() for lat in lats for lon in lons))
+    rows = {}
+    reference = None
+    next_request = 0.0
+    start = dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    for i in range(0,len(coordinates),BATCH):
+        time.sleep(max(0,next_request-time.monotonic()))
+        batch = coordinates[i:i+BATCH]
+        next_request = time.monotonic()+BATCH_INTERVAL
+        stamps, values = query(batch,origin,start)
+        if reference is not None and stamps != reference:
+            raise ValueError('Forecast hour changed during collection')
+        reference = stamps
+        rows.update(zip(batch,values))
+        print(f'{len(rows)}/{len(coordinates)} forecast locations',flush=True)
+    return reference, rows
+
+
+def mercator(latitude):
+    return math.asinh(math.tan(math.radians(latitude)))
+
+
+def projected_centers(bounds, size):
+    west,south,east,north = bounds
+    width,height = size
+    longitude = west + (np.arange(width)+.5)/width*(east-west)
+    top,bottom = mercator(north),mercator(south)
+    y = top + (np.arange(height)+.5)/height*(bottom-top)
+    return longitude,y
+
+
+def finer_grid_mask(bounds, size, child_bounds, child_size):
+    longitude, y = projected_centers(bounds,size)
+    west,south,east,north = child_bounds
+    width,height = child_size
+    x_child = width*(longitude-west)/(east-west)
+    y_child = height*(mercator(north)-y)/(mercator(north)-mercator(south))
+    edge = np.minimum(np.minimum(x_child,width-x_child),
+                      np.minimum(y_child,height-y_child)[:,None])
+    return 1-np.clip(edge/22,0,1)
+
+
+def interpolate(grid, bounds, size, lats, lons):
+    longitude, y_projected = projected_centers(bounds,size)
+    latitude = np.degrees(np.arctan(np.sinh(y_projected)))
+    x = (longitude-lons[0])/(lons[1]-lons[0])
+    y = (lats[0]-latitude)/(lats[0]-lats[1])
+    within_latitudes = (y >= 0) & (y <= len(lats)-1)
+    world = bounds[2]-bounds[0] == 360
+    x = np.clip(x,0,len(lons)-1) if not world else x
+    y = np.clip(y,0,len(lats)-1)
+    left,top = x.astype(int),y.astype(int)
+    right = (left+1)%len(lons) if world else np.minimum(left+1,len(lons)-1)
+    bottom = np.minimum(top+1,len(lats)-1)
+    dx,dy = x-left,(y-top)[:,None]
+    a,b = grid[np.ix_(top,left)],grid[np.ix_(top,right)]
+    c,d = grid[np.ix_(bottom,left)],grid[np.ix_(bottom,right)]
+    values = ((1-dx)*a+dx*b)*(1-dy)+((1-dx)*c+dx*d)*dy
+    return np.where(within_latitudes[:,None],values,np.nan)
+
+
+def paint(values, layer, fade):
+    limits, palette = zip(*[(limit,tuple(bytes.fromhex(color[1:]))) for limit,color in layer['stops']])
+    rgb = np.stack([np.interp(values,limits,channel) for channel in zip(*palette)],axis=-1)
+    valid = np.isfinite(values) & (values >= layer.get('threshold',-np.inf))
+    rgb = np.where(valid[:,:,None],rgb,0)
+    return Image.fromarray(np.dstack((rgb,np.where(valid,fade,0))).astype(np.uint8))
+
+
+def snapshots(stamps, rows, out):
+    created = dt.datetime.now(dt.timezone.utc)
+    stamp = lambda unix: dt.datetime.fromtimestamp(unix,dt.timezone.utc).isoformat()
+    # Values for precipitation represent totals over the three hours ending at each valid time.
+    indices = range(2,HOURS,3)
+    version = created.strftime('%Y%m%dT%H%M%SZ')
+    grids = {key: {'bounds':bounds,'spacing':lons[1]-lons[0],
+                   'lats':[lats[0],lats[-1]],'lons':[lons[0],lons[-1]],'width':len(lons),'height':len(lats)}
+             for key,(lats,lons,bounds,_) in GRID.items()}
+    manifest = {'version':version,'created':created.isoformat(),'model':'ECMWF IFS 0.25° · Open-Meteo',
+                'regions':grids,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS)}
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        scratch = Path(staging)
+        next_area = {'world':'europe','europe':'czechia'}
+        for area,(lats,lons,bounds,size) in GRID.items():
+            raw = np.array([[rows[lat,lon] for lon in lons] for lat in lats])
+            width,height = size
+            yy,xx = np.ogrid[:height,:width]
+            fade = 230 if area == 'world' else 255 * np.minimum(1,np.minimum(
+                np.minimum(xx,width-1-xx),np.minimum(yy,height-1-yy))/22)
+            child = GRID.get(next_area.get(area))
+            mask = finer_grid_mask(bounds,size,child[2],child[3]) if child else None
+            for frame, index in enumerate(indices):
+                for id,layer in LAYERS.items():
+                    field = raw[:,:,FIELDS.index(layer['field']),:]
+                    values = field[:,:,index-2:index+1].sum(axis=-1) if layer.get('aggregate') == 'total' else field[:,:,index]
+                    if not np.any(np.isfinite(values)):
+                        raise ValueError(f'No valid values for {area}/{id}/{frame}')
+                    png = paint(interpolate(values,bounds,size,lats,lons),layer,fade)
+                    png.save(scratch/f'{version}-{area}-{id}-{frame}.png',compress_level=4)
+                    # Above the finer grid, dry/missing pixels must not reveal false
+                    # precipitation from the coarser raster below.
+                    if mask is not None and 'threshold' in layer:
+                        alpha = np.asarray(png.getchannel('A'))
+                        png.putalpha(Image.fromarray((alpha*mask).astype(np.uint8)))
+                        png.save(scratch/f'{version}-{area}-{id}-masked-{frame}.png',compress_level=4)
+                direction = np.radians(raw[:,:,FIELDS.index('wind_direction_10m'),index])
+                speed = raw[:,:,FIELDS.index('wind_speed_10m'),index]/3.6
+                uv = np.stack((-speed*np.sin(direction),-speed*np.cos(direction)),axis=-1).reshape(-1,2)
+                vectors = [[round(float(u),1),round(float(v),1)] if np.isfinite(u) and np.isfinite(v) else None for u,v in uv]
+                (scratch/f'{version}-{area}-vectors-{frame}.json').write_text(json.dumps(vectors,separators=(',',':')))
+        # Publish immutable assets before the pointer to this set.
+        for file in scratch.iterdir():
+            file.replace(out/file.name)
+        pointer = scratch/'manifest.json'
+        pointer.write_text(json.dumps(manifest,separators=(',',':')))
+        pointer.replace(out/'manifest.json')
+    print(f'{len(manifest["times"])} frames × {len(LAYERS)} layers × {len(GRID)} areas',flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out',type=Path,required=True)
+    parser.add_argument('--origin',default='https://github.com/michaltichygoole-ui/atmos-opendata')
+    parser.add_argument('--saved-points',type=Path,help='Reuse locally saved provider responses for rendering checks.')
+    args = parser.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    if args.saved_points and args.saved_points.exists():
+        saved = np.load(args.saved_points)
+        stamps = saved['times'].tolist()
+        rows = dict(zip(map(tuple,saved['points'].tolist()),saved['values']))
+    else:
+        stamps,rows = fetch_all(args.origin)
+        if args.saved_points:
+            np.savez_compressed(args.saved_points,times=stamps,points=list(rows),values=list(rows.values()))
+    snapshots(stamps,rows,args.out)
+
+
+if __name__ == '__main__':
+    main()

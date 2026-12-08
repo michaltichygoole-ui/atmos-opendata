@@ -139,11 +139,49 @@ if (mapView) {
   const pin = new maplibregl.Marker({color:'#159c80'}).setLngLat([longitude, latitude]).addTo(mapView);
   mapView.addControl(new maplibregl.NavigationControl(), 'top-right');
   mapView.addControl(new maplibregl.ScaleControl(), 'bottom-left');
-  if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl(), 'top-right');
+  if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl({container:byId('map').parentElement}), 'top-right');
   mapView.on('click', ({lngLat}) => selectPlace(lngLat.lat, lngLat.lng));
+  let rasterRevision = 0;
+  let rasterOpacity = .65;
   map = {
     select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
     zoom:() => mapView.getZoom(),
+    bounds() {
+      const area = mapView.getBounds();
+      return [area.getWest(),area.getSouth(),area.getEast(),area.getNorth()];
+    },
+    project:(lat,lon) => mapView.project([lon,lat]),
+    unproject:(x,y) => mapView.unproject([x,y]),
+    on:(events,handler) => events.split(' ').forEach(event => mapView.on(event,handler)),
+    setWeather(tiles, opacity) {
+      const revision = ++rasterRevision;
+      rasterOpacity = opacity;
+      const apply = () => {
+        if (revision !== rasterRevision) return;
+        for (const id of ['atlas-world','atlas-europe','atlas-czechia']) {
+          if (mapView.getLayer(id)) mapView.removeLayer(id);
+          if (mapView.getSource(id)) mapView.removeSource(id);
+        }
+        for (const tile of tiles) {
+          const id = 'atlas-' + tile.area;
+          const [west,south,east,north] = tile.bounds;
+          mapView.addSource(id,tile.area === 'world' ? {
+            type:'raster',tiles:[tile.url + '?z={z}'],tileSize:512,maxzoom:0,
+          } : {
+            type:'image',url:tile.url,coordinates:[[west,north],[east,north],[east,south],[west,south]],
+          });
+          mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':0,'raster-opacity':rasterOpacity}});
+        }
+      };
+      if (mapView.getLayer('osm')) apply();
+      else mapView.once('load',apply);
+    },
+    setWeatherOpacity(opacity) {
+      rasterOpacity = opacity;
+      for (const id of ['atlas-world','atlas-europe','atlas-czechia']) {
+        if (mapView.getLayer(id)) mapView.setPaintProperty(id,'raster-opacity',opacity);
+      }
+    },
   };
 } else if (window.L) {
   const mapView = L.map('map', {zoomControl:false}).setView([latitude, longitude], zoom);
@@ -154,9 +192,25 @@ if (mapView) {
   }).addTo(mapView);
   marker = L.circleMarker([latitude, longitude], {radius:9, color:'#10212a', fillColor:'#46e2b9', fillOpacity:1}).addTo(mapView);
   mapView.on('click', ({latlng}) => selectPlace(latlng.lat, latlng.lng));
+  let weather = [];
   map = {
     select(lat, lon) {marker.setLatLng([lat, lon]); mapView.panTo([lat, lon]);},
     zoom:() => mapView.getZoom(),
+    bounds() {
+      const area = mapView.getBounds();
+      return [area.getWest(),area.getSouth(),area.getEast(),area.getNorth()];
+    },
+    project:(lat,lon) => mapView.latLngToContainerPoint([lat,lon]),
+    unproject:(x,y) => mapView.containerPointToLatLng([x,y]),
+    on:(events,handler) => mapView.on(events,handler),
+    setWeather(tiles,opacity) {
+      weather.forEach(overlay => overlay.remove());
+      weather = tiles.map(tile => {
+        const [west,south,east,north] = tile.bounds;
+        return L.imageOverlay(tile.url,[[south,west],[north,east]],{opacity,interactive:false}).addTo(mapView);
+      });
+    },
+    setWeatherOpacity(opacity) {weather.forEach(overlay => overlay.setOpacity(opacity));},
   };
 }
 window.atmosMap = map;

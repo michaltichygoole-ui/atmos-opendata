@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateAtlas,firstFrame,areasAtZoom,windAt} from '../website/pocasi/atlas-data.mjs';
+
+const world = {bounds:[-180,-85,180,85],spacing:90,width:4,height:2,lats:[45,-45],lons:[-180,90]};
+const europe = {bounds:[0,40,1,41],spacing:1,width:2,height:2,lats:[41,40],lons:[0,1]};
+
+test('forecast atlas rejects unknown layer paths and missing or out-of-order frames',() => {
+  const snapshot = {version:'20261208T103000Z',created:'2026-12-08T10:30:00Z',layers:['wind'],
+    regions:{world,europe,czechia:europe},times:Array.from({length:9},(_,i) => new Date(Date.UTC(2026,11,8,11+i*3)).toISOString())};
+  assert.equal(validateAtlas(snapshot,{wind:{}}),snapshot);
+  assert.throws(() => validateAtlas({...snapshot,layers:['../wind']},{wind:{}}));
+  assert.throws(() => validateAtlas({...snapshot,times:snapshot.times.toReversed()},{wind:{}}));
+  assert.equal(firstFrame(snapshot.times,Date.UTC(2026,11,8,15)),2);
+  assert.equal(firstFrame(snapshot.times,Date.UTC(2026,11,10)),8);
+  assert.deepEqual(areasAtZoom(3),['world']);
+  assert.deepEqual(areasAtZoom(5),['world','europe']);
+  assert.deepEqual(areasAtZoom(6),['world','europe','czechia']);
+  assert.deepEqual(areasAtZoom(6,[100,50,101,51],snapshot.regions),['world']);
+});
+
+test('wind vectors interpolate across the dateline and preserve missing regions',() => {
+  const uv = [[0,0],[1,1],[2,2],[4,4],[0,0],[1,1],[2,2],[4,4]];
+  assert.deepEqual(windAt(world,uv,0,135,true),[2,2]);
+  assert.deepEqual(windAt(world,uv,0,-225,true),[2,2]);
+  assert.equal(windAt(europe,uv,80,40,false),null);
+  assert.equal(windAt(europe,[null,[0,0],[0,0],[0,0]],40.5,.5,false),null);
+});

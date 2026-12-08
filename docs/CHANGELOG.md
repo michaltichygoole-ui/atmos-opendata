@@ -17,3 +17,9 @@
 - Replaced external weather rasters and radar options with an Open-Meteo point summary on the location map.
 - Removed direct NWS forecast calls and added GFS as a model choice through Open-Meteo.
 - Added on-demand 15-minute, CAMS/pollen, soil/solar, upper-air, marine, flood, ensemble, archive, prior run, seasonal and climate products.
+
+## Open-Meteo weather layers
+
+- Added ten geographic forecast layers, nine forecast frames, a display-unit legend and optional animated wind vectors.
+- Added successively finer snapshots for the world, central Europe and Czechia. These are server-rendered from bounded Open-Meteo point batches.
+- Modelled precipitation and snowfall are labeled as three-hour accumulations. Point forecasts, location selection, favorites and the dashboard remain available when map assets fail.

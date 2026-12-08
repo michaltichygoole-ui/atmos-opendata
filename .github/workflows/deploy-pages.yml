@@ -35,6 +35,13 @@ jobs:
           fi
           python3 scripts/build.py --base-url "$BASE_URL" --probe-origin "$REPO_URL" --previous-health previous.json
           node --check dist/app.js
+      - name: Prepare bounded Open-Meteo map frames
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atmos-atlas"
+          "$RUNNER_TEMP/atmos-atlas/bin/python" -m pip install -r scripts/requirements-atlas.txt
+          "$RUNNER_TEMP/atmos-atlas/bin/python" scripts/refresh_atlas.py --out dist/pocasi/data/atlas --origin "$REPO_URL"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

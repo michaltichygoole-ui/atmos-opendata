@@ -136,3 +136,35 @@ html.embedded #main {display:block}
 .product-controls {display:flex;align-items:center;gap:.6rem;margin:.4rem 0}
 .product-description {color:var(--muted);font-size:.875rem;margin:.5rem 0}
 .product select {max-width:100%;margin-bottom:.55rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:.5rem;padding:.45rem}
+#wind-flow {position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.atlas-layers {background:var(--panel);border:1px solid var(--line);border-radius:.75rem;padding:.65rem}
+.atlas-chips,.atlas-timeline {display:flex;align-items:center;gap:.45rem}
+.atlas-chips {overflow:auto;padding:.1rem .1rem .4rem}
+.atlas-chips button {flex:none;min-height:36px}
+.atlas-chips button[aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.atlas-layers select {width:100%;margin-top:.2rem}
+.atlas-layers details {margin-top:.35rem}
+.atlas-toggle {display:flex;align-items:center;gap:.35rem}
+.atlas-toggle input {width:auto;margin:0}
+.atlas-layers input[type=range],.atlas-timeline input[type=range] {margin:0;padding:0}
+.atlas-timeline {flex-wrap:wrap}
+.atlas-timeline input {flex:1;min-width:85px}
+.atlas-timeline select {padding:.4rem;border:1px solid var(--line);border-radius:.45rem;background:var(--panel);color:var(--ink)}
+.atlas-timeline output {min-width:9rem;font-size:.81rem}
+.atlas-panel {z-index:4}
+.atlas-panel p {margin:.28rem 0 0;font-size:.76rem;color:var(--muted)}
+.atlas-legend {display:flex;flex-wrap:wrap;gap:.22rem;margin-top:.4rem}
+.atlas-legend span {flex:1;min-width:2.55rem;text-align:center;border-top:4px solid var(--swatch);font-size:.72rem}
+.atlas-offline .atlas-timeline,.atlas-offline .atlas-legend {display:none}
+.atlas-offline {bottom:6.25rem}
+.weather-atlas .point-summary {bottom:10rem;left:.85rem;right:auto;max-width:min(320px,calc(100% - 1.7rem));font-size:.8rem}
+.weather-atlas .point-summary strong {font-size:.95rem}
+.sr-only {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:720px) {
+  .atlas-panel {bottom:1.55rem}
+  .atlas-timeline output {min-width:0}
+  .atlas-timeline button {font-size:.8rem}
+  .weather-atlas .point-summary {bottom:9.75rem}
+  .earth-view:has(.atlas-offline) .atlas-offline {bottom:6.25rem}
+}
+.atlas-layers {min-width:0}

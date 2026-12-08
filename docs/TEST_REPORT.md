@@ -24,3 +24,9 @@ The browser test also passed with WebGL disabled: Leaflet loaded, reduced motion
 - Verified the exact requests used by all 13 supplementary panels against the live endpoints. The samples used Prague and a marine point off Brittany. The short-term request returned 48 quarter-hour records, the seasonal request returned 45 days, the selected ECMWF run returned 168 hours, and the 2040 climate sample returned 366 daily records aggregated to 12 months.
 - Verified Best Match, ECMWF IFS, DWD ICON and GFS point requests through Open-Meteo. All four responded with hourly and daily series; populated values depend on model coverage.
 - Chromium checks under the Pages subpath exercise the basemap and point forecast at 390 and 1440 px, 14 day cards, units, favorites, successful air-quality loading, unavailable marine data, and offline forecast reuse. The test checks that the removed external weather providers receive no requests.
+
+## Forecast atlas
+
+- The map checks cover 10 layers, versioned forecast sequences, dateline wind interpolation, missing data and transparent precipitation cutoffs.
+- Chromium at 390 px and 1440 px verified that a colored raster reaches the WebGL canvas, particles move, the timeline plays, and an unavailable next raster retains the last valid frame and time. The Leaflet renderer was exercised with WebGL disabled.
+- The model atlas collects 1,638 unique Open-Meteo locations across the three sample grids. Production refreshes use versioned rasters, and the static browsing tests use both a controlled fixture and the real staged provider output.

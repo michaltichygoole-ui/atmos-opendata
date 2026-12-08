@@ -19,6 +19,7 @@
 <script type="module" src="weather-products.mjs"></script>
 <script type="module" src="weather.mjs"></script>
 <script type="module" src="earth.mjs"></script>
+<script type="module" src="atlas.mjs"></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Přejít na obsah</a>
@@ -26,6 +27,7 @@
 <main id="main">
   <div class="earth-view">
     <div id="map" aria-label="Interaktivní mapa světa" data-i18n-aria="map"></div>
+    <canvas id="wind-flow" aria-hidden="true"></canvas>
     <div class="earth-tools">
       <div class="map-panel">
       <form id="search" role="search">
@@ -52,12 +54,33 @@
       </div>
       <p id="action-status" role="status"></p>
       </div>
+      <div class="atlas-layers" id="atlas-layers" hidden>
+        <div class="atlas-chips" id="atlas-chips" role="group" data-i18n-aria="atlasLayer"></div>
+        <label><span data-i18n="atlasLayer">Vrstva předpovědi</span><select id="atlas-layer"></select></label>
+        <details>
+          <summary data-i18n="atlasSettings">Nastavení mapy</summary>
+          <label><span data-i18n="opacity">Průhlednost vrstvy</span><input id="atlas-opacity" type="range" min="0" max="100" value="65"></label>
+          <label class="atlas-toggle"><input id="atlas-particles" type="checkbox" checked><span data-i18n="particles">Animace větru</span></label>
+        </details>
+      </div>
     </div>
     <a class="open-forecast" href="#detail" data-i18n="daily">Denní předpověď</a>
     <div class="timeline point-summary" aria-live="polite">
       <strong id="map-place"></strong>
       <span id="map-weather"></span>
       <small>Open-Meteo</small>
+    </div>
+    <div class="timeline atlas-panel" id="atlas-panel" hidden>
+      <div class="atlas-timeline">
+        <button id="atlas-play" type="button" data-i18n="play">Přehrát</button>
+        <label class="sr-only" for="atlas-step" data-i18n="mapTime">Platnost předpovědi</label>
+        <input id="atlas-step" type="range" min="0" max="0" value="0">
+        <label class="sr-only" for="atlas-speed" data-i18n="frames">Rychlost přehrávání</label>
+        <select id="atlas-speed"><option value="2400">0.5×</option><option value="1200" selected>1×</option><option value="600">2×</option></select>
+        <output id="atlas-valid" for="atlas-step"></output>
+      </div>
+      <div id="atlas-legend" class="atlas-legend" data-i18n-aria="legend"></div>
+      <p id="atlas-status" role="status"></p>
     </div>
   </div>
   <aside class="forecast-panel" id="detail" aria-labelledby="place">

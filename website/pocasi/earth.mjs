@@ -48,6 +48,7 @@ element('share').addEventListener('click', async () => {
   const url = new URL(location.pathname, location.origin);
   url.search = new URLSearchParams({lang:language,lat:selected.latitude.toFixed(5), lon:selected.longitude.toFixed(5),
     zoom:Math.min(18, map?.zoom() ?? 3.5).toFixed(2)});
+  document.dispatchEvent(new CustomEvent('atmos:share-view',{detail:url.searchParams}));
   try {
     if (navigator.share) await navigator.share({title:'Atmos Earth', url:url.href});
     else {await navigator.clipboard.writeText(url.href); element('action-status').textContent = t('copied');}
