@@ -20,3 +20,15 @@ One run per viewport, with an in-memory HTTPS response cache shared by the audit
 - The model atlas preserves the last frame on a failed asset and shows valid time, model and snapshot age. The basemap and a fourteen-day point dashboard can load separately.
 - City weather is limited to the selected point. The map has no per-city weather labels, observation timeline or regional radar coverage information.
 - Geographic model sampling is 10° global, 1° central Europe and 0.25° for Czechia and nearby borders. A smooth rendered color ramp cannot recover smaller features absent from those samples.
+
+## Liquid Glass Edition · 8. prosince 2026
+
+Průchod produkční verzí 2.0 začal na mapě u Prahy. Mapa zabírala celý viewport a rychlé vrstvy byly funkční, ale nativní seznam již nebyl členěný podle typu. Na telefonu obě horní karty ubíraly prostor mapě. Kontrast popisků zajišťovaly neprůhledné rámečky kolem každého města. Podklad vektorové mapy i skutečná pozorování zůstaly dostupné.
+
+Nový stav má tematický katalog a výsledky vyhledávání, mobilní výběr u spodního okraje, čitelné údaje bez rámečků, samostatný návrat k aktuálnímu času a panel kombinací. Screenshoty jsou z Chromium a obsahují skutečnou meteorologickou vrstvu.
+
+| Scénář | Produkční verze 2.0 | Liquid Glass |
+|---|---|---|
+| 1366 × 768 | [Před](screenshots/liquid-glass/before-laptop.jpg) | [Po](screenshots/liquid-glass/after-laptop.jpg) |
+| 412 × 915 | [Před](screenshots/liquid-glass/before-pixel.jpg) | [Po](screenshots/liquid-glass/after-pixel.jpg) |
+| Denní optický snímek | — | [NOAA‑20 VIIRS](screenshots/liquid-glass/viirs.jpg) |

@@ -9,3 +9,9 @@ The regional PNGs have exact-pixel quadrants at higher zoom. Only intersecting q
 ECO delays higher-resolution weather downloads and lowers particle limits. BALANCED is the default and falls back to ECO on reported low memory or limited bandwidth. ULTRA activates regional data sooner and increases the particle cap. Wind follows the current forecast frame and supports independent speed and trail settings. It pauses while hidden, panning or with reduced motion. Forecast layers can be combined with wind traces. Combined observations expose a separate satellite opacity multiplier.
 
 Forecast layers include temperature, apparent temperature, wind, gusts, three-hour precipitation, three-hour snowfall, precipitation probability, cloud, pressure, humidity, dew point, shortwave radiation, CAPE and snow depth. Visibility and freezing level were missing from the sampled IFS request. Extra map models, pressure levels, isobars, a GPU particle renderer, an accessibility-specific weather palette and the other requested specialty overlays remain outside this release.
+
+## Liquid Glass
+
+Výpočet izobar pracuje s bilineárně interpolovaným polem tlaku přepočteného na hladinu moře. Označuje průchody násobkem 4 hPa mezi sousedními pixely. Chybějící hodnoty se nepropojují. Hrubší průhledná vrstva pod regionálním polem používá stejnou prostorovou masku jako srážky. Legenda uvádí krok izobar v hPa. Jednotlivé čáry zatím nemají číselné popisky.
+
+Přechod v legendě odpovídá odstínům spojitého mapového pole. Rozlišení zůstává 10° globálně, 1° ve střední Evropě a 0,25° v Česku. Rozostření panelů je CSS efekt mimo vykreslování meteorologických polí. GPU interpolace hodnot v prohlížeči a interpolace mezi časovými snímky zůstávají otevřené.

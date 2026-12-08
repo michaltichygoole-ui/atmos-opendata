@@ -7,3 +7,5 @@ Source lives on main. The active Pages source was gh-pages at project handoff. B
 Run `python3 -m unittest discover -s tests -v` and `node --test tests/earth.test.mjs`. Run browser checks at mobile and desktop widths when touching the map. Only activate data after verifying rights, units, dates and request budgets.
 
 Atmos Earth 2.0 uses three separately labeled time series: open observation sources, satellite estimates, and Open-Meteo model forecasts. Revalidate each product's HTTPS embedding, units, timing, credit and service terms before enabling a new source. Keep per-frame and provider freshness visible. Do not equate missing radar with dry conditions. Keep the shared map catalog additive, and test the public Pages subpath, the forecast drawer, touch viewports and offline fallback.
+
+Liquid Glass uses the atlas manifest to advertise optional contour assets. Keep observation and model clocks separate when extending the layer composer. Preserve layout and touch access in embedded mode as well as the public route. Record live data verification and known coverage limits in the corresponding docs.
