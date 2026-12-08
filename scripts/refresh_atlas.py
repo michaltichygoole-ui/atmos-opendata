@@ -1,5 +1,6 @@
 """Fetch bounded Open-Meteo grids and render Web Mercator map overlays for GitHub Pages."""
 import argparse
+from collections import deque
 import datetime as dt
 import json
 import math
@@ -84,24 +85,36 @@ def fetch_all(origin, start=None):
     next_request = 0.0
     start = start or dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
     source_bytes = 0
-    for i in range(0,len(coordinates),BATCH):
-        batch = coordinates[i:i+BATCH]
-        for attempt in range(3):
+    pending = deque(coordinates[i:i+BATCH] for i in range(0,len(coordinates),BATCH))
+    splits = 0
+    while pending:
+        batch = pending.popleft()
+        for attempt in range(2):
             time.sleep(max(0,next_request-time.monotonic()))
             next_request = time.monotonic()+BATCH_INTERVAL
             try:
                 stamps, values, size = query(batch,origin,start)
-                source_bytes += size
-                break
             except OSError as error:
-                if attempt == 2 or not transient_error(error):
+                if not transient_error(error):
                     raise
-                print(f'Transient upstream timeout or connection error at location {i+1}; retry {attempt+1}/2.',flush=True)
-        if reference is not None and stamps != reference:
-            raise ValueError('Forecast hour changed during collection')
-        reference = stamps
-        rows.update(zip(batch,values))
-        print(f'{len(rows)}/{len(coordinates)} forecast locations',flush=True)
+                if attempt==0:
+                    print(f'Transient upstream error at location {len(rows)+1}; retry.',flush=True)
+                    continue
+                if splits>=4 or len(batch)<24:
+                    raise
+                midpoint = len(batch)//2
+                pending.appendleft(batch[midpoint:])
+                pending.appendleft(batch[:midpoint])
+                splits += 1
+                print(f'Splitting slow forecast batch at location {len(rows)+1} into {midpoint} and {len(batch)-midpoint} points.',flush=True)
+                break
+            if reference is not None and stamps != reference:
+                raise ValueError('Forecast hour changed during collection')
+            reference = stamps
+            source_bytes += size
+            rows.update(zip(batch,values))
+            print(f'{len(rows)}/{len(coordinates)} forecast locations',flush=True)
+            break
     return reference, rows, source_bytes
 
 
