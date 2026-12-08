@@ -117,3 +117,13 @@ html.embedded .atlas-layers {top:.6rem}
 }
 
 #atlas-map-sample:empty {display:none}
+
+.atlas-layers :is(button,input,select) {
+  color:var(--chrome-text);
+  background:#102a40;
+  border-color:var(--chrome-line);
+}
+.atlas-chips button[aria-pressed=true] {
+  background:#16534f;
+  border-color:var(--chrome-accent);
+}

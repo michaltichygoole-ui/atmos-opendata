@@ -129,7 +129,7 @@ def finer_grid_mask(bounds, size, child_bounds, child_size):
     return 1-np.clip(edge/22,0,1)
 
 
-def interpolate(grid, bounds, size, lats, lons):
+def interpolate(grid, bounds, size, lats, lons, coastal=False):
     longitude, y_projected = projected_centers(bounds,size)
     latitude = np.degrees(np.arctan(np.sinh(y_projected)))
     x = (longitude-lons[0])/(lons[1]-lons[0])
@@ -144,6 +144,17 @@ def interpolate(grid, bounds, size, lats, lons):
     dx,dy = x-left,(y-top)[:,None]
     a,b = grid[np.ix_(top,left)],grid[np.ix_(top,right)]
     c,d = grid[np.ix_(bottom,left)],grid[np.ix_(bottom,right)]
+    if coastal:
+        # Fade partially observed cells by available bilinear weight. The ocean
+        # mask removes land independently and fully missing cells stay empty.
+        corners = np.stack((a,b,c,d))
+        weights = np.stack(((1-dx)*(1-dy),dx*(1-dy),(1-dx)*dy,dx*dy))
+        confidence = (weights*np.isfinite(corners)).sum(axis=0)
+        weighted = np.where(np.isfinite(corners),corners,0)*weights
+        values = np.divide(weighted.sum(axis=0),confidence,
+                           out=np.full(a.shape,np.nan),where=confidence>.65)
+        alpha = np.clip((confidence-.65)/.35,0,1)*within_latitudes[:,None]
+        return values, alpha
     values = ((1-dx)*a+dx*b)*(1-dy)+((1-dx)*c+dx*d)*dy
     return np.where(within_latitudes[:,None],values,np.nan)
 
@@ -304,13 +315,13 @@ def render_marine(staging,version,indices,raw):
     for frame,index in enumerate(indices):
         for id,layer in marine.LAYERS.items():
             values = raw[:,:,fields.index(layer['field']),index]
-            surface = interpolate(values,bounds,size,lats,lons)
+            surface,fade = interpolate(values,bounds,size,lats,lons,coastal=True)
             surface = np.where(mask,surface,np.nan)
             if np.isfinite(surface).sum() < mask.size * .15:
                 raise ValueError(f'Insufficient marine coverage for {id}/{frame}')
             # The public marine numerical cells are also masked by the provider's missing values.
             (staging/f'{version}-world-{id}-values-{frame}.bin').write_bytes(products.quantize(values,10))
-            paint(surface,layer,230).save(staging/f'{version}-world-{id}-{frame}.png',compress_level=4)
+            paint(surface,layer,230*fade).save(staging/f'{version}-world-{id}-{frame}.png',compress_level=4)
         speed = raw[:,:,fields.index('ocean_current_velocity'),index]/3.6
         angle = np.radians(raw[:,:,fields.index('ocean_current_direction'),index])
         uv = np.stack((speed*np.sin(angle),speed*np.cos(angle)),axis=-1).reshape(-1,2)
