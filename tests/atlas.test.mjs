@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateAtlas,firstFrame,areasAtZoom,windAt} from '../website/pocasi/atlas-data.mjs';
+import {validateAtlas,firstFrame,areasAtZoom,regionalTiles,windAt} from '../website/pocasi/atlas-data.mjs';
 
 const world = {bounds:[-180,-85,180,85],spacing:90,width:4,height:2,lats:[45,-45],lons:[-180,90]};
 const europe = {bounds:[0,40,1,41],spacing:1,width:2,height:2,lats:[41,40],lons:[0,1]};
@@ -25,4 +25,11 @@ test('wind vectors interpolate across the dateline and preserve missing regions'
   assert.deepEqual(windAt(world,uv,0,-225,true),[2,2]);
   assert.equal(windAt(europe,uv,80,40,false),null);
   assert.equal(windAt(europe,[null,[0,0],[0,0],[0,0]],40.5,.5,false),null);
+});
+
+test('regional chunks include only visible quadrants with a Web Mercator split',()=>{
+  const northWest = regionalTiles([10,40,20,60],[11,56,12,59]);
+  assert.deepEqual(northWest.map(tile=>tile.index),[0]);
+  assert.ok(northWest[0].bounds[1]>50);
+  assert.equal(regionalTiles([10,40,20,60],[9,39,21,61]).length,4);
 });

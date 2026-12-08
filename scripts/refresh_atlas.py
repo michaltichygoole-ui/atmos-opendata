@@ -15,11 +15,11 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYERS = json.loads((ROOT / 'website/pocasi/atlas-config.json').read_text())
-FIELDS = tuple(dict.fromkeys([*(layer['field'] for layer in LAYERS.values()), 'wind_direction_10m']))
-UNITS = {layer['field']: layer['unit'] for layer in LAYERS.values()} | {'wind_direction_10m':'°'}
+FIELDS = tuple(dict.fromkeys([*(layer['field'] for layer in LAYERS.values()), 'wind_direction_10m', 'weather_code']))
+UNITS = {layer['field']: layer['unit'] for layer in LAYERS.values()} | {'wind_direction_10m':'°','weather_code':'wmo code'}
 BATCH = 48
-# Up to 48 locations × 1.2 variable weight every 7 seconds, below 600 weighted calls/minute.
-BATCH_INTERVAL = 7
+# Up to 48 locations × 1.6 variable weight every 9 seconds, below 600 weighted calls/minute.
+BATCH_INTERVAL = 9
 HOURS = 27
 GRID = {
     'world': (list(range(80,-81,-10)), list(range(-180,180,10)), [-180,-85.05112878,180,85.05112878], (512,512)),
@@ -148,6 +148,57 @@ def paint(values, layer, fade):
     return Image.fromarray(np.dstack((rgb,np.where(valid,fade,0))).astype(np.uint8))
 
 
+def city_frames(staging,version,rows,indices):
+    cities = json.loads((ROOT/'website/pocasi/data/cities.json').read_text())
+    values = []
+    for _,_,lat,lon,_ in cities:
+        sample = None
+        for area,(lats,lons,_,_) in reversed(GRID.items()):
+            if lats[-1] <= lat <= lats[0] and (area == 'world' or lons[0] <= lon <= lons[-1]):
+                spacing = lons[1]-lons[0]
+                x = (lon-lons[0])/spacing
+                y = (lats[0]-lat)/spacing
+                left,top = int(math.floor(x)),int(math.floor(y))
+                right,bottom = min(left+1,len(lons)-1),min(top+1,len(lats)-1)
+                if area == 'world':
+                    right = (left+1)%len(lons)
+                dx,dy = x-left,y-top
+                corners = [rows[lats[top],lons[left]],rows[lats[top],lons[right]],
+                           rows[lats[bottom],lons[left]],rows[lats[bottom],lons[right]]]
+                weights = [(1-dx)*(1-dy),dx*(1-dy),(1-dx)*dy,dx*dy]
+                def blend(field):
+                    return sum(weight*point[FIELDS.index(field)] for weight,point in zip(weights,corners) if weight>0)
+                speed = [point[FIELDS.index('wind_speed_10m')] for point in corners]
+                heading = [np.radians(point[FIELDS.index('wind_direction_10m')]) for point in corners]
+                active = [(w,d,t) for w,d,t in zip(weights,speed,heading) if w>0]
+                u = sum(-w*d*np.sin(t) for w,d,t in active)
+                v = sum(-w*d*np.cos(t) for w,d,t in active)
+                nearest = int(dy>=.5)*2+int(dx>=.5)
+                codes = corners[nearest][FIELDS.index('weather_code')]
+                sample = [blend('temperature_2m'),np.hypot(u,v),(np.degrees(np.arctan2(-u,-v))+360)%360,codes]
+                break
+        values.append(sample)
+    for frame,index in enumerate(indices):
+        result = [[round(float(field[index])) if np.isfinite(field[index]) else None for field in city]
+                  if city is not None else None for city in values]
+        (staging/f'{version}-cities-{frame}.json').write_text(json.dumps(result,separators=(',',':')))
+
+
+def prepare_chunks(directory, manifest):
+    # These are four exact pixel crops of each regional image, with no resampling.
+    for area in ('europe','czechia'):
+        for file in directory.glob(f'{manifest["version"]}-{area}-*.png'):
+            if not file.stem.split('-')[-1].isdigit():
+                continue
+            with Image.open(file) as image:
+                width,height = image.size
+                for index in range(4):
+                    col,row = index%2,index//2
+                    bounds = (col*width//2,row*height//2,(col+1)*width//2,(row+1)*height//2)
+                    image.crop(bounds).save(file.with_name(file.stem+f'-q{index}.png'),compress_level=3)
+    manifest['regionalChunks'] = True
+
+
 def snapshots(stamps, rows, out):
     created = dt.datetime.now(dt.timezone.utc)
     stamp = lambda unix: dt.datetime.fromtimestamp(unix,dt.timezone.utc).isoformat()
@@ -158,7 +209,7 @@ def snapshots(stamps, rows, out):
                    'lats':[lats[0],lats[-1]],'lons':[lons[0],lons[-1]],'width':len(lons),'height':len(lats)}
              for key,(lats,lons,bounds,_) in GRID.items()}
     manifest = {'version':version,'created':created.isoformat(),'model':'ECMWF IFS 0.25° · Open-Meteo',
-                'regions':grids,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS)}
+                'regions':grids,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS),'cityWeather':True}
     with tempfile.TemporaryDirectory(dir=out) as staging:
         scratch = Path(staging)
         next_area = {'world':'europe','europe':'czechia'}
@@ -189,6 +240,8 @@ def snapshots(stamps, rows, out):
                 uv = np.stack((-speed*np.sin(direction),-speed*np.cos(direction)),axis=-1).reshape(-1,2)
                 vectors = [[round(float(u),1),round(float(v),1)] if np.isfinite(u) and np.isfinite(v) else None for u,v in uv]
                 (scratch/f'{version}-{area}-vectors-{frame}.json').write_text(json.dumps(vectors,separators=(',',':')))
+        city_frames(scratch,version,rows,indices)
+        prepare_chunks(scratch,manifest)
         # Publish immutable assets before the pointer to this set.
         for file in scratch.iterdir():
             file.replace(out/file.name)

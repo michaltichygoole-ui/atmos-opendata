@@ -52,3 +52,14 @@ export function windAt(grid, vectors, lat, lon, wrap) {
   return [0,1].map(k => (points[0][k]*(1-dx)+points[1][k]*dx)*(1-dy)+
     (points[2][k]*(1-dx)+points[3][k]*dx)*dy);
 }
+
+export function regionalTiles(bounds, view) {
+  const [west,south,east,north] = bounds;
+  const mercator = lat => Math.asinh(Math.tan(lat*Math.PI/180));
+  const midY = (mercator(south)+mercator(north))/2;
+  const midLat = Math.atan(Math.sinh(midY))*180/Math.PI;
+  const midLon = (west+east)/2;
+  return [[west,midLat,midLon,north],[midLon,midLat,east,north],
+    [west,south,midLon,midLat],[midLon,south,east,midLat]].map((bounds,index)=>({bounds,index}))
+      .filter(({bounds:[w,s,e,n]})=>view[0]<=e && view[2]>=w && view[1]<=n && view[3]>=s);
+}

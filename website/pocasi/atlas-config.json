@@ -8,5 +8,9 @@
   "chance": {"field":"precipitation_probability","unit":"%","stops":[[0,"#283750"],[20,"#4f79a6"],[40,"#58acc5"],[60,"#6bc6ae"],[80,"#ded16c"],[100,"#e77c56"]]},
   "cloud": {"field":"cloud_cover","unit":"%","stops":[[0,"#253d54"],[20,"#416685"],[40,"#7394ab"],[60,"#9eb1bf"],[80,"#c8d1d8"],[100,"#edf3f7"]]},
   "pressure": {"field":"pressure_msl","unit":"hPa","kind":"pressure","stops":[[975,"#af5dc0"],[990,"#5b7cd0"],[1005,"#58bacd"],[1020,"#7bcf9d"],[1035,"#e1cc64"],[1050,"#ec8957"]]},
-  "humidity": {"field":"relative_humidity_2m","unit":"%","stops":[[0,"#d88458"],[20,"#e4b85e"],[40,"#c4c669"],[60,"#6fc5aa"],[80,"#559ed3"],[100,"#7764cb"]]}
+  "humidity": {"field":"relative_humidity_2m","unit":"%","stops":[[0,"#d88458"],[20,"#e4b85e"],[40,"#c4c669"],[60,"#6fc5aa"],[80,"#559ed3"],[100,"#7764cb"]]},
+  "dew": {"field":"dew_point_2m","unit":"°C","kind":"temperature","stops":[[-40,"#946de5"],[-20,"#476fce"],[0,"#49b8ca"],[15,"#4cb57f"],[25,"#ead45e"],[35,"#eb864a"],[48,"#c64c72"]]},
+  "solar": {"field":"shortwave_radiation","unit":"W/m²","stops":[[0,"#1e2c47"],[80,"#3e5288"],[250,"#4e86a2"],[450,"#73bc9b"],[650,"#e1cf70"],[900,"#f49354"]]},
+  "cape": {"field":"cape","unit":"J/kg","threshold":50,"stops":[[50,"#3f70ae"],[250,"#56aabc"],[750,"#70c80c"],[1500,"#eee05e"],[2500,"#ee944a"],[4000,"#c758a2"]]},
+  "snow-cover": {"field":"snow_depth","unit":"m","threshold":0.01,"stops":[[0.01,"#7599c6"],[0.05,"#b4d7ed"],[0.2,"#d4ebf9"],[0.5,"#b8a7f6"],[1,"#a97bc2"],[2,"#8054ae"]]}
 }

@@ -1,0 +1,93 @@
+:root {
+  --chrome:#10242aee;
+  --chrome-line:#38545c;
+  --chrome-text:#e5efee;
+  --chrome-muted:#9fb9be;
+  --chrome-accent:#7df0c9;
+}
+:root[data-theme=light] {color-scheme:light;--shell:#edf6f5;--panel:#f9fdfc;--line:#b7cecf;--ink:#143034;--muted:#3e5b62;--accent:#116856}
+:root[data-theme=dark] {color-scheme:dark;--shell:#0d171d;--panel:#14242a;--line:#38545c;--ink:#e5efee;--muted:#9fb9be;--accent:#7df0c9}
+header {position:absolute;inset:0 0 auto;z-index:5;pointer-events:none}
+header nav {height:56px;min-height:0;gap:.45rem;padding:.45rem .8rem;pointer-events:none}
+header nav a,header nav button {pointer-events:auto}
+header .brand,.earth-links {background:var(--chrome);color:var(--chrome-text);border:1px solid var(--chrome-line);border-radius:.7rem;padding:.45rem .6rem}
+header .brand strong {color:var(--chrome-accent)}
+.earth-links a,.earth-links button {color:var(--chrome-text);font-size:.77rem}
+.earth-links button {padding:.2rem .4rem;background:none}
+#main {display:block}
+.earth-view {position:relative;width:100%;height:100dvh;min-height:0}
+.earth-tools {top:3.85rem;left:.75rem;right:.75rem;width:auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.earth-tools > * {pointer-events:auto}
+.earth-tools .map-panel,.atlas-layers,.timeline {background:var(--chrome);color:var(--chrome-text);border:1px solid var(--chrome-line);backdrop-filter:none}
+.earth-tools .map-panel {width:min(318px,42vw);padding:.6rem}
+.earth-tools .map-panel #search label {font-size:.75rem;color:var(--chrome-muted)}
+.earth-tools .map-panel input,.earth-tools select,.earth-tools button {background:#17323a;color:var(--chrome-text);border-color:var(--chrome-line)}
+.earth-tools summary,.atlas-layers label,.atlas-panel p {color:var(--chrome-muted)}
+.atlas-layers {width:min(260px,38vw);margin-right:2.45rem}
+.atlas-chips button[aria-pressed=true] {border-color:var(--chrome-accent);color:var(--chrome-accent)}
+.atlas-timeline {flex-wrap:nowrap}
+.atlas-timeline output {min-width:0}
+.atlas-panel {left:50%;right:auto;transform:translateX(-50%);width:min(730px,calc(100% - 1.5rem));bottom:1.55rem}
+.atlas-panel button,.atlas-panel select {padding:.35rem .5rem;background:#17323a;color:var(--chrome-text);border-color:var(--chrome-line)}
+.atlas-timeline #atlas-utc[aria-pressed=true] {border-color:var(--chrome-accent)}
+.weather-atlas .point-summary,.point-summary {left:.75rem;right:auto;bottom:8.25rem;max-width:min(330px,calc(100% - 1.5rem))}
+.open-forecast {display:block;position:absolute;z-index:4;right:.75rem;top:auto;bottom:8.15rem;max-width:none;padding:.55rem .72rem;
+  color:var(--chrome-text);border:1px solid var(--chrome-line);border-radius:.65rem;background:var(--chrome);font-size:.84rem;text-align:center}
+.earth-view .maplibregl-ctrl-top-right,.earth-view .leaflet-top.leaflet-right {top:3.5rem}
+#detail:not([hidden]) {display:block;position:fixed;inset:3.6rem .65rem 8.5rem auto;z-index:10;width:min(460px,calc(100% - 1.3rem));
+  overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:.85rem;box-shadow:0 20px 60px #0005}
+.forecast-expanded #detail:not([hidden]) {width:min(765px,calc(100% - 1.3rem))}
+#expand-forecast,#close-forecast {margin-bottom:.65rem}
+#observation-images,#city-weather {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#observation-images {z-index:1}
+#observation-images img {position:absolute;max-width:none}
+#city-weather {z-index:2}
+.city-label {position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-width:64px;max-width:132px;padding:.2rem .34rem;
+  color:#edf9f7;background:#10242ae8;border:1px solid #6b9299;border-radius:.45rem;
+  font:700 .72rem/1.2 system-ui,sans-serif;box-shadow:0 2px 6px #0005;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.city-label span {display:block;color:#b9f4e3;font-weight:550;overflow:hidden;text-overflow:ellipsis}
+.atlas-provenance {display:flex;flex-wrap:wrap;gap:.3rem .6rem}
+.atlas-provenance a {color:var(--chrome-accent);font-size:.76rem}
+html.embedded .earth-tools {top:.6rem}
+html.embedded .earth-view .maplibregl-ctrl-top-right,html.embedded .earth-view .leaflet-top.leaflet-right {top:.35rem}
+html.embedded .open-forecast {display:none}
+@media (max-width:900px) {
+  .earth-tools {display:grid;grid-template-columns:1fr;gap:.4rem;right:3.15rem}
+  .earth-tools .map-panel,.atlas-layers {width:min(310px,100%);margin:0}
+  .atlas-layers {padding:.38rem .5rem}
+  .atlas-chips button {min-height:34px}
+  .atlas-chips {padding-bottom:.15rem}
+  .earth-tools .quick-actions {flex-wrap:nowrap;margin-top:.35rem}
+  #detail:not([hidden]) {inset:auto 0 0;width:100%;max-height:76dvh;border-radius:1rem 1rem 0 0}
+  .forecast-expanded #detail:not([hidden]) {max-height:93dvh;width:100%}
+  .weather-atlas .point-summary,.point-summary {display:none}
+  .open-forecast {bottom:8rem}
+}
+@media (max-height:460px) {
+  header nav {height:46px}
+  .earth-tools {top:2.95rem;display:flex;gap:.35rem}
+  .earth-tools .map-panel {width:min(255px,46vw)}
+  .atlas-layers {margin-right:2.6rem;width:min(236px,40vw)}
+  .earth-tools .map-panel>details:not([open]) {display:none}
+  .atlas-panel {bottom:1rem}
+  .open-forecast {bottom:6.7rem}
+}
+header .open-forecast {position:static;inset:auto;max-width:none;padding:.2rem .36rem;border-color:var(--chrome-line);background:#17323a;text-decoration:none}
+@media (max-width:640px) {
+  .earth-links {gap:.27rem;padding:.3rem}
+  .earth-links a[href="../"] {display:none}
+}
+.layer-select {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem;align-items:end}
+.layer-select button {font-size:1.08rem;padding:.2rem .52rem}
+#radar-coverage {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#radar-coverage span {position:absolute;border:2px dashed #e2fff0;color:white;font-size:.7rem;text-shadow:0 1px 3px #000;background:#42505411}
+#point-at-time {font-size:.84rem;color:var(--muted)}
+#point-at-time:empty {display:none}
+html.embedded .earth-tools .map-panel,html.embedded .point-summary {display:none}
+html.embedded .earth-tools {justify-content:flex-end}
+@media (max-width:720px) {
+  #search > label,.layer-select label > span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .earth-tools .map-panel,.atlas-layers {padding:.42rem}
+  .atlas-panel {padding:.48rem}
+  .atlas-timeline output {font-size:.73rem}
+}
