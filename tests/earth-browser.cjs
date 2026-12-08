@@ -48,7 +48,7 @@ async function interceptAtlas(page) {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('manifest.json')) return route.fulfill({json:{
       version:'20261208T080000Z',created:new Date().toISOString(),model:'ECMWF IFS 0.25° · Open-Meteo',
-      layers:['wind','temperature','rain','cloud','pressure'],cityWeather:true,
+      layers:['wind','temperature','rain','cloud','pressure'],cityWeather:true,isobars:true,
       times:Array.from({length:9},(_,i)=>new Date(now - now%10800000 + i*10800000).toISOString()),
       regions:{
         world:{bounds:[-180,-85.05112878,180,85.05112878],width:4,height:3,spacing:90,lons:[-180,90],lats:[90,-90]},
@@ -119,6 +119,7 @@ async function intercept(page) {
       }
       await page.waitForFunction(()=>document.querySelector('#wind-flow').getContext('2d').getImageData(0,0,400,400).data.some((x,i)=>i%4===3 && x>0));
       const rain = page.waitForResponse(response => /-world-rain-(?:masked-)?\d+\.png/.test(response.url()) && response.ok());
+      await page.locator('#atlas-library > summary').click();
       await page.locator('#atlas-layer').selectOption('rain');
       await rain;
       await page.locator('#atlas-legend').getByText(/mm \/ 3 h/).first().waitFor();
@@ -149,6 +150,17 @@ async function intercept(page) {
       await page.locator('#atlas-legend').getByText(/ČHMÚ/).waitFor();
       await page.locator('#atlas-layer').selectOption('temperature');
       await page.locator('#atlas-legend').getByText(/°C/).first().waitFor();
+      await page.locator('#atlas-library > summary').click();
+      if (process.env.ATMOS_LIVE_ATLAS !== '1') {
+        await page.locator('#atlas-composer > summary').click();
+        await page.locator('#atlas-preset').selectOption('composerSynoptic');
+        await page.locator('#atlas-legend').getByText(/Oblačnost.*4 hPa/).waitFor();
+        await page.locator('#atlas-composer > summary').click();
+        await page.locator('#atlas-library > summary').click();
+        await page.locator('#atlas-search').fill('teplota');
+        await page.locator('#atlas-search-results').getByRole('button',{name:'Teplota',exact:true}).click();
+        await page.locator('#atlas-legend').getByText(/°C/).first().waitFor();
+      }
       await page.locator('.open-forecast').click();
       await page.locator('#condition').getByText(/Zataženo/).waitFor();
       await page.locator('#place').getByText('Praha 5 · Smíchov').waitFor();
