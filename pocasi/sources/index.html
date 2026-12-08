@@ -2,25 +2,23 @@
 <html lang="cs">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Zdroje, licence a metodika meteorologických vrstev Atmos Earth.">
   <link rel="canonical" href="https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/sources/">
-  <link rel="stylesheet" href="../../style.css"><title>Atmos Earth · Zdroje mapy</title>
-  <script type="module" src="sources.mjs"></script>
+  <link rel="stylesheet" href="../../style.css"><title>Atmos Earth · Zdroje dat / Data sources</title>
 </head>
 <body>
 <header><nav><a class="brand" href="../">◉ Atmos <strong>Earth</strong></a><a href="../../">OpenData</a></nav></header>
-<main><section><h1>Zdroje mapy</h1>
-<p id="source-status" role="status">Ověřuji zveřejněný manifest NOAA GFS…</p>
-<div class="cards">
-<article><h2>Vítr</h2><p>NOAA GFS · globální mřížka 1° · 10 m nad terénem · m/s. Částice sledují složky větru U a V modelu.</p></article>
-<article><h2>Teplota</h2><p>NOAA GFS · globální mřížka 1° · 2 m nad terénem · °C.</p></article>
-<article><h2>Srážky</h2><p>NOAA GFS · globální mřížka 1° · mm za šest hodin končících zobrazeným časem.</p></article>
-</div>
-<p>Barevná pole vycházejí z bilineární prostorové interpolace. Časová osa přepíná skutečné šestihodinové modelové kroky.</p>
-<p><a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/">Globální data NOAA GFS</a> · <a href="https://www.weather.gov/disclaimer">Podmínky NOAA/NWS</a> · <a href="../data/manifest.json">Manifest běhu a původní GRIB soubory</a></p>
+<main>
+<section>
+<h1>Zdroje dat</h1>
+<p>Atmos používá meteorologická rozhraní Open-Meteo pro zvolené souřadnice. Nabízí denní, hodinové a čtvrthodinové předpovědi, ansámbly, ovzduší a pyl, údaje o půdě a atmosféře, námořní předpověď, říční průtoky, archivy, sezónní výhled a klimatickou projekci.</p>
+<p>Modely zahrnují mimo jiné ECMWF IFS, DWD ICON a NOAA GFS. Přehledy uvádějí použitý typ dat a případný posun modelové buňky. Mapa zobrazuje srážky, sněžení, oblačnost, tlak, vlhkost, teplotu a vítr z modelové předpovědi Open-Meteo. Srážky a sněžení jsou tříhodinové modelové úhrny. Hustota vzorků je 10° pro svět, 1° pro střední Evropu a 0,25° pro Česko a nejbližší okolí.</p>
+<p><a href="https://open-meteo.com/en/docs">Open-Meteo · dokumentace a atribuce modelů</a> · <a href="https://open-meteo.com/en/terms">Podmínky bezplatného nekomerčního API</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
 </section>
-<section><h2>Bodová předpověď a podklad</h2>
-<p>Bodová předpověď používá Open-Meteo Best Match a může se lišit od vrstvy GFS. Podklad poskytuje OpenStreetMap.</p>
-<p><a href="https://open-meteo.com/en/terms">Podmínky Open-Meteo</a> · <a href="https://www.openstreetmap.org/copyright">Atribuce OpenStreetMap</a></p>
-</section></main>
-</body></html>
+<section>
+<h2>Mapa, místa a soukromí</h2>
+<p>Podklad mapy poskytuje OpenStreetMap. Vyhledávání a určení názvu místa používá Photon a geokódovací API Open-Meteo. Prohlížeč odesílá souřadnice poskytovatelům přes HTTPS a ukládá oblíbená místa, jednotky i poslední základní předpověď lokálně.</p>
+<p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://github.com/komoot/photon#public-demo-server">Photon</a></p>
+</section>
+</main>
+</body>
+</html>

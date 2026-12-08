@@ -11,3 +11,22 @@ Chromium with WebGL enabled passed at 390 px and 1440 px. The browser test uses 
 Direct NOAA GRIB checks compared two cells (50° N, 14° E and 35° N, 139° E), four fields, and two forecast steps. All 16 values matched within the corresponding quantization tolerance.
 
 The browser test also passed with WebGL disabled: Leaflet loaded, reduced motion disabled wind animation, an unavailable point provider produced a readable error, and the controlled service worker opened the shell with a cached frame while offline.
+
+## Dashboard verification, 8 December 2026
+
+- Four Python catalog tests and thirteen JavaScript tests cover the existing GFS data, forecast parsing and 14-day period, US provider fallback, regional units, WMO weather codes, reverse geocoding, favorites and WMTS/WMS URL construction.
+- The full Open-Meteo query was called for Prague, New York, London, Tokyo, Sydney, Cape Town, Reykjavík and São Paulo. All eight returned HTTP 200, 14 daily timestamps, 336 hourly timestamps and the appropriate local timezone. The parsed date of each daily row matched its hourly records. ECMWF IFS 0.25° and DWD ICON Global were independently checked for Prague. ICON returned 182 hourly temperatures in the 14-day payload and its incomplete horizon is shown as returned. NWS returned 156 hourly periods for New York.
+- Real HTTPS sample tiles were checked for NASA VIIRS, IMERG, GHRSST, VIIRS snow and MODIS aerosols and the IEM NEXRAD WMS. They returned image payloads with permissive CORS. The Air Quality request returned AQI and all requested parameters in the Prague sample. Photon reverse geocoding returned the district and neighborhood for Smíchov. After an initial timeout, DWD WMS returned valid PNGs and CORS headers for temperature, pressure, hourly precipitation, accumulated solid precipitation, regional radar, global infrared imagery, maximum UV and median maximum gusts. An exception response for 24-hour precipitation excluded that product.
+- Automated Chromium checks use controlled provider responses and the actual generated NOAA data. They exercise the Pages subpath, the responsive layout at 390 px and 1440 px, 48 hourly chart slots, 14 clickable days, unit changes, wind trajectories, GFS raster swaps, playback, favorites, Leaflet without WebGL, offline startup and forecast fallback. A physical phone, Safari and Firefox remain untested.
+
+## Open-Meteo explorer
+
+- Verified the exact requests used by all 13 supplementary panels against the live endpoints. The samples used Prague and a marine point off Brittany. The short-term request returned 48 quarter-hour records, the seasonal request returned 45 days, the selected ECMWF run returned 168 hours, and the 2040 climate sample returned 366 daily records aggregated to 12 months.
+- Verified Best Match, ECMWF IFS, DWD ICON and GFS point requests through Open-Meteo. All four responded with hourly and daily series; populated values depend on model coverage.
+- Chromium checks under the Pages subpath exercise the basemap and point forecast at 390 and 1440 px, 14 day cards, units, favorites, successful air-quality loading, unavailable marine data, and offline forecast reuse. The test checks that the removed external weather providers receive no requests.
+
+## Forecast atlas
+
+- The map checks cover 10 layers, versioned forecast sequences, dateline wind interpolation, missing data and transparent precipitation cutoffs.
+- Chromium at 390 px and 1440 px verified that a colored raster reaches the WebGL canvas, particles move, the timeline plays, and an unavailable next raster retains the last valid frame and time. The Leaflet renderer was exercised with WebGL disabled.
+- The model atlas collects 1,638 unique Open-Meteo locations across the three sample grids. Production refreshes use versioned rasters, and the static browsing tests use both a controlled fixture and the real staged provider output.
