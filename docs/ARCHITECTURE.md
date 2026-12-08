@@ -9,3 +9,7 @@ Optional products use a separate request/response catalogue and load only when r
 GitHub Pages can serve the static build from a branch or Actions artifacts. The deployment workflow generates the atlas after the static build. `scripts/refresh_atlas.py` executes a bounded set of multi-location requests to Open-Meteo. The generator verifies coordinates, a shared UTC timeline and units; interpolates the sampled fields in a fixed Web Mercator image; and stores the snapshot manifest after all versioned tiles and vectors exist. A failed refresh leaves the previous deployment intact.
 
 The browser downloads one layer for the active time and only adds finer rasters when the viewport intersects them at suitable zoom. It never requests a grid of forecast points. Wind particles sample a small vector snapshot and pause when the tab is hidden or the map is moving. A missing frame keeps the last displayed image and time.
+
+## Atmos Central Weather Engine
+
+Jeden běh GitHub Actions sestaví statický web, odebere omezený objem dat ECMWF IFS a Open-Meteo Marine a připraví validovanou generaci. API v2 propojí web a nativní klienty s konkrétní generací, jejími časy, soubory a kontrolními součty. Web umí otevřít i starší manifest atlasu. Současné API v1 a čtrnáctidenní detail místa zůstávají dostupné. [Datový kontrakt a provoz](CENTRAL_WEATHER_ENGINE.md)
