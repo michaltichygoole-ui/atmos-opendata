@@ -48,7 +48,7 @@ export function productURL(id, place, date, now = Date.now()) {
   }
   if (product.year) {
     const year = Number(date);
-    if (!Number.isInteger(year) || year < 2030 || year > 2050) throw new Error('Invalid projection year');
+    if (!Number.isInteger(year) || year < 1950 || year > 2050) throw new Error('Invalid projection year');
     params.start_date = year + '-01-01';
     params.end_date = year + '-12-31';
   }

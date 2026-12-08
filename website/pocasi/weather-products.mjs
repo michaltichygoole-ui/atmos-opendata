@@ -65,7 +65,7 @@ for (const [id, product] of Object.entries(products)) {
     const label = make('label',t(product.year ? 'projectionYear' : product.run ? 'runDate' : 'archiveWeek'));
     date = make('input');
     date.required = true;
-    if (product.year) Object.assign(date,{type:'number',min:2030,max:2050,value:2040});
+    if (product.year) Object.assign(date,{type:'number',min:1950,max:2050,value:2040});
     else {
       const max = new Date(Date.now() - (product.run ? 2 : 12)*86400000).toISOString().slice(0,10);
       Object.assign(date,{type:'date',max,value:max,min:id === 'archive' ? '1940-01-01' : product.run ? '2024-01-01' : '2022-01-01'});

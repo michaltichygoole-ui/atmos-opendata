@@ -82,6 +82,7 @@ test('product queries use only Open-Meteo and bound archive length and climate y
   }
   assert.equal(productURL('archive',place,'2026-11-25',now).searchParams.get('end_date'),'2026-12-01');
   assert.throws(() => productURL('archive',place,'2026-12-07',now));
+  assert.equal(productURL('projections',place,'1950',now).searchParams.get('start_date'),'1950-01-01');
   assert.throws(() => productURL('projections',place,'2200',now));
 });
 

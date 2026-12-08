@@ -9,7 +9,7 @@ const messages = {
   backPage:["Zpět", "Previous"],
   nextPage:["Další", "Next"],
   archiveWeek:["Začátek sedmidenního období", "Start of the seven-day period"],
-  projectionYear:["Rok projekce", "Projection year"],
+  projectionYear:["Rok simulace", "Simulation year"],
   productEmpty:["Pro toto místo nebo období nejsou hodnoty k dispozici.", "No values are available for this location or period."],
   gridDistance:["Střed použité modelové buňky je vzdálený", "Distance to the selected model grid cell"],
   ensembleMin:["minimum", "minimum"],
