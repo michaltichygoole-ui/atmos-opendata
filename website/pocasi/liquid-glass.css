@@ -108,3 +108,10 @@ html.embedded .atlas-layers {top:.6rem}
   .atlas-layers,.atlas-panel {position:static;width:100%;margin:0;transform:none}
   .atlas-layers summary {padding:.52rem .42rem}
 }
+@media (max-width:900px) and (min-height:461px) {
+  .atlas-layers:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .atlas-layers .atlas-chips,.atlas-layers > details[open] {grid-column:1/-1}
+  .atlas-layers > details {min-width:0;margin:0}
+  .atlas-layers:not(:has(details[open])) {max-height:none}
+  .atlas-layers:has(> details[open]) > details:not([open]) {display:none}
+}
