@@ -11,3 +11,9 @@
 - Added NWS fallback, explicit ECMWF and ICON point models, aligned forecast comparisons and optional air quality.
 - Moved model color fields into build-generated raster files, and added NASA GIBS, DWD and regional NEXRAD map layers with separate timestamps and legends.
 - Extended the PWA cache to the dashboard shell, generated GFS imagery and the last successful point forecast.
+
+## Open-Meteo weather explorer
+
+- Replaced external weather rasters and radar options with an Open-Meteo point summary on the location map.
+- Removed direct NWS forecast calls and added GFS as a model choice through Open-Meteo.
+- Added on-demand 15-minute, CAMS/pollen, soil/solar, upper-air, marine, flood, ensemble, archive, prior run, seasonal and climate products.

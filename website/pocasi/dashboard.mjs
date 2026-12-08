@@ -1,5 +1,5 @@
 import {t, locale, language, translateDocument} from './i18n.mjs';
-import {automaticProviders, conditionKey, getJSON, loadForecast, providers} from './forecast.mjs';
+import {conditionKey, loadForecast, providers} from './forecast.mjs';
 import {changeUnits, formatMeasure, readStorage, unitOptions, unitSettings, writeStorage} from './units.mjs';
 
 const el = id => document.getElementById(id);
@@ -37,7 +37,7 @@ const b = (tag, text, className) => {
 };
 
 const cacheKey = 'atmos-weather-last-v1';
-let place, selection, result, day, compareResult, airResult;
+let place, selection, result, day, compareResult;
 let preference = readStorage('atmos-weather-provider','auto');
 if (!['auto',...Object.keys(providers)].includes(preference)) preference = 'auto';
 const cache = new Map();
@@ -199,7 +199,8 @@ function render() {
   showPlace();
   const current = forecast.current;
   el('current-card').hidden = !current;
-  el('current-meta').textContent = current ? t('model') + ' · ' + clock(current.time,true) : t('estimate');
+  el('current-meta').textContent = t('model') + ' · ' + clock(current.time,true);
+  el('map-weather').textContent = [value(current,'temperature_2m'),describe(current),cached ? t('cached') : clock(current.time,true)].join(' · ');
   if (current) {
     const nearest = forecast.hours.reduce((best,hour) => Math.abs(hour.time-current.time) < Math.abs(best.time-current.time) ? hour : best);
     const instant = {...current};
@@ -213,8 +214,7 @@ function render() {
   const timestamp = new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:forecast.zone}).format(fetched);
   el('place-time').textContent = t('localClock') + ' ' + clock(Date.now()/1000);
   el('local-time').textContent = [providers[forecast.source].name, t('fetched') + ' ' + timestamp, forecast.zone,
-    forecast.issued ? t('issued') + ' ' + clock(Date.parse(forecast.issued)/1000,true) : '',
-    forecast.source === 'nws' ? t('partial') : ''].filter(Boolean).join(' · ');
+].filter(Boolean).join(' · ');
   el('forecast-status').textContent = cached ? t('cached') + ' · ' + timestamp :
     preference !== 'auto' && forecast.source !== preference ? t('fallback') : '';
   const hours = forecast.hours.filter(hour => hour.time >= (current?.time ?? -Infinity)).slice(0,48);
@@ -258,13 +258,11 @@ function updateComparison() {
 }
 el('compare').addEventListener('click', async () => {
   const active = selection.signal, forecast = result.forecast;
-  const other = forecast.source === 'nws' || forecast.source === 'ecmwf' ? 'openMeteo' :
-    (automaticProviders(place).includes('nws') ? 'nws' : 'ecmwf');
+  const other = forecast.source === 'ecmwf' ? 'gfs' : 'ecmwf';
   el('compare').disabled = true;
   el('compare-result').textContent = t('loading');
   try {
-    let second = await loadForecast(place,other,active);
-    if (second.source === forecast.source && other === 'nws') second = await loadForecast(place,'ecmwf',active);
+    const second = await loadForecast(place,other,active);
     if (active.aborted) return;
     if (second.source === forecast.source) throw new Error('No independent data');
     const lookup = new Map(second.hours.map(hour => [hour.time,hour]));
@@ -277,29 +275,6 @@ el('compare').addEventListener('click', async () => {
   finally {if (!active.aborted) el('compare').disabled = false;}
 });
 
-el('load-air').addEventListener('click', async () => {
-  if (airResult) return;
-  const signal = selection.signal;
-  const button = el('load-air');
-  button.disabled = true;
-  el('air-status').textContent = t('loading');
-  const url = new URL('https://air-quality-api.open-meteo.com/v1/air-quality');
-  url.search = new URLSearchParams({latitude:place.latitude.toFixed(5),longitude:place.longitude.toFixed(5),
-    timezone:'auto',forecast_days:1,current:'european_aqi,us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,dust,aerosol_optical_depth'});
-  try {
-    const response = await getJSON(url,signal);
-    if (signal.aborted) return;
-    airResult = response;
-    const {current,current_units:units} = airResult;
-    if (!current) throw new Error('Invalid AQ response');
-    const names = {european_aqi:'EU AQI',us_aqi:'US AQI',pm2_5:'PM2.5',pm10:'PM10',nitrogen_dioxide:'NO₂',
-      ozone:'O₃',carbon_monoxide:'CO',dust:language === 'cs' ? 'Prach' : 'Dust',aerosol_optical_depth:'AOD'};
-    facts(el('air-facts'),Object.entries(names).filter(([key]) => Number.isFinite(current[key])).map(([key,name]) =>
-      [name,format(current[key],units?.[key] === 'dimensionless' ? '' : units?.[key])]));
-    el('air-status').textContent = current.time?.replace('T',' ') + ' · ' + airResult.timezone;
-  } catch {if (!signal.aborted) {airResult = undefined; el('air-status').textContent = t('unavailable'); button.disabled = false;}}
-});
-
 async function refresh() {
   selection?.abort();
   selection = new AbortController();
@@ -308,9 +283,10 @@ async function refresh() {
   result = null;
   el('place-time').textContent = '';
   el('current-meta').textContent = '';
-  airResult = compareResult = undefined;
-  el('compare').disabled = el('load-air').disabled = false;
-  for (const id of ['compare-result','air-status','air-facts']) el(id).replaceChildren();
+  compareResult = undefined;
+  el('compare').disabled = false;
+  el('compare-result').replaceChildren();
+  el('map-weather').textContent = t('loading');
   el('forecast').hidden = true;
   el('forecast-status').textContent = t('loading');
   showPlace();
@@ -334,11 +310,12 @@ async function refresh() {
     if (signal.aborted) return;
     const saved = readStorage(cacheKey,null);
     const backup = previous ?? (saved?.key === key ? saved : null);
-    if (backup?.forecast?.days?.length) {
+    if (backup?.forecast?.days?.length && backup.forecast.current && Object.hasOwn(providers,backup.forecast.source)) {
       result = {...backup,cached:true};
       render();
     } else {
       el('forecast-status').textContent = t('unavailable');
+      el('map-weather').textContent = t('unavailable');
     }
   }
 }

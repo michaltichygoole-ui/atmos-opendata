@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {automaticProviders,conditionKey,forecastURL,loadForecast,normalizeForecast,parsePlace} from '../website/pocasi/forecast.mjs';
+import {conditionKey,forecastURL,loadForecast,normalizeForecast,parsePlace} from '../website/pocasi/forecast.mjs';
 import {convert,systemUnits} from '../website/pocasi/units.mjs';
 import {getFavorites,toggleFavorite} from '../website/pocasi/favorites.mjs';
-import {dwdTimes,mercatorTileURL,radarTimes,wmsURL,wmtsURL} from '../website/pocasi/layers.mjs';
+import {productURL,productRows,products,distanceToGrid} from '../website/pocasi/products.mjs';
 
 export function sampleForecast() {
   const start = Date.UTC(2026,11,8)/1000;
@@ -44,8 +44,6 @@ test('global request and response provide 14 local days and 336 hourly timestamp
   assert.throws(() => normalizeForecast({timezone:'UTC'}));
 });
 test('automatic provider order and fallback when an explicit model fails', async () => {
-  assert.deepEqual(automaticProviders({latitude:50,longitude:14}),['openMeteo']);
-  assert.deepEqual(automaticProviders({latitude:40.7,longitude:-74}),['openMeteo','nws']);
   const calls = [];
   const result = await loadForecast({latitude:50,longitude:14},'icon',undefined,async url => {
     const model = url.searchParams.get('models');
@@ -55,19 +53,6 @@ test('automatic provider order and fallback when an explicit model fails', async
   });
   assert.equal(result.source,'openMeteo');
   assert.deepEqual(calls,['icon_global',null]);
-});
-test('automatic NWS fallback separates forecast from current conditions', async () => {
-  const place = {latitude:40.7,longitude:-74};
-  const result = await loadForecast(place,'auto',undefined,async url => {
-    if (String(url).includes('open-meteo')) throw new Error('Outage');
-    if (String(url).includes('points')) return {properties:{timeZone:'America/New_York',forecastHourly:'https://api.weather.gov/test'}};
-    return {properties:{periods:[{startTime:'2026-12-08T09:00:00-05:00',temperature:50,temperatureUnit:'F',
-      shortForecast:'Cloudy',windSpeed:'10 mph',windDirection:'NE'}]}};
-  });
-  assert.equal(result.source,'nws');
-  assert.equal(result.hours[0].temperature_2m,10);
-  assert.equal(result.hours[0].wind_direction_10m,45);
-  assert.equal(result.current,undefined);
 });
 test('reverse geocoding preserves district, neighborhood, country and coordinates', () => {
   assert.deepEqual(parsePlace({geometry:{coordinates:[14.4,50.07]},properties:{district:'Praha 5',
@@ -88,27 +73,37 @@ test('favorites round-trip, remove and handle corrupt storage', () => {
     assert.deepEqual(getFavorites(),[]);
   } finally {delete globalThis.localStorage;}
 });
-test('EPSG:3857 WMS and WMTS use provider timestamps and correct XYZ order', () => {
-  const time = '2026-12-08T02:30:00Z';
-  const wms = wmsURL(time);
-  assert.equal(new URL(wms).searchParams.get('srs'),'EPSG:3857');
-  assert.equal(new URL(wms).searchParams.get('time'),time);
-  const bbox = new URL(mercatorTileURL(wms,0,0,1)).searchParams.get('bbox').split(',').map(Number);
-  assert.deepEqual(bbox,[-20037508.342789244,0,0,20037508.342789244]);
-  assert.equal(wmtsURL({template:'https://example.test/{Time}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}',
-    matrix:'GoogleMapsCompatible_Level6'},time),'https://example.test/'+time+'/GoogleMapsCompatible_Level6/{z}/{y}/{x}');
-  assert.equal(radarTimes(Date.parse('2026-12-08T02:52Z')).at(-1),time);
+test('product queries use only Open-Meteo and bound archive length and climate years', () => {
+  const place = {latitude:50,longitude:14}, now=Date.UTC(2026,11,8);
+  for (const id of Object.keys(products)) {
+    const url = productURL(id,place,id === 'projections' ? '2040' : '2026-11-25',now);
+    assert.ok(url.hostname.endsWith('.open-meteo.com'));
+    assert.equal(url.searchParams.get('latitude'),'50.00000');
+  }
+  assert.equal(productURL('archive',place,'2026-11-25',now).searchParams.get('end_date'),'2026-12-01');
+  assert.throws(() => productURL('archive',place,'2026-12-07',now));
+  assert.equal(productURL('projections',place,'1950',now).searchParams.get('start_date'),'1950-01-01');
+  assert.throws(() => productURL('projections',place,'2200',now));
 });
 
-test('DWD overlays use advertised frame intervals and clip the future of observation products', () => {
-  const interval = ['2026-12-08T06:00:00Z','2026-12-08T12:00:00Z','PT5M'];
-  const now = Date.parse('2026-12-08T08:12:00Z');
-  const times = dwdTimes(interval,now,'radar');
-  assert.equal(times.at(-1),'2026-12-08T08:10:00Z');
-  assert.equal(times.length,25);
-  assert.deepEqual(dwdTimes([...interval.slice(0,2),'PT0M'],now,'radar'),[]);
-  const daily = ['2026-12-08T00:00:00Z','2026-12-11T00:00:00Z','P1D'];
-  assert.equal(dwdTimes(daily,now,'forecast')[0],daily[0]);
-  assert.equal(new URL(wmsURL(daily[0],'dwd:sample','https://example.test',{dim_ensemble_product:'Percentiles:50%'}))
-    .searchParams.get('dim_ensemble_product'),'Percentiles:50%');
+test('product tables preserve zero and drop unavailable columns', () => {
+  const {columns,rows} = productRows({hourly:{time:['x'],pm2_5:[0],grass_pollen:[null]},
+    hourly_units:{pm2_5:'μg/m³'}},products.air);
+  assert.deepEqual(columns,[{field:'pm2_5',unit:'μg/m³'}]);
+  assert.deepEqual(rows,[['x',0]]);
+  assert.equal(distanceToGrid({latitude:0,longitude:0},{latitude:0,longitude:0}),0);
+});
+
+test('ensemble statistics omit the control and missing members', () => {
+  const data = {hourly:{time:['x'],temperature_2m:[100],temperature_2m_member01:[2],
+    temperature_2m_member02:[4],temperature_2m_member03:[null]},hourly_units:{temperature_2m_member01:'°C'}};
+  const {columns,rows} = productRows(data,products.ensemble);
+  assert.deepEqual(columns.map(c=>c.stat),['ensembleMin','ensembleMedian','ensembleMax','ensembleCount']);
+  assert.deepEqual(rows,[['x',2,3,4,2]]);
+});
+
+test('climate summaries calculate monthly average and sum', () => {
+  const {rows} = productRows({daily:{time:['2040-01-01','2040-01-02','2040-02-01'],
+    temperature_2m_mean:[4,6,9],precipitation_sum:[1,3,0]}},products.projections);
+  assert.deepEqual(rows,[['2040-01',5,4],['2040-02',9,0]]);
 });
