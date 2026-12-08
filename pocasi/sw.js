@@ -1,6 +1,6 @@
-const shell = 'atmos-earth-shell-v4';
+const shell = 'atmos-earth-shell-v5';
 const scope = new URL(self.registration.scope);
-const assets = ['./', '../style.css', 'weather.css', 'weather.mjs', 'forecast.mjs', 'dashboard.mjs',
+const assets = ['./', '../style.css', 'weather.css', 'earth2.css', 'basemap.mjs', 'city-weather.mjs', 'observations.mjs', 'weather.mjs', 'forecast.mjs', 'dashboard.mjs',
   'weather-products.mjs', 'products.mjs', 'atlas-config.json', 'atlas.mjs', 'atlas-data.mjs', 'atlas-wind.mjs', 'i18n.mjs', 'units.mjs', 'favorites.mjs', 'earth.mjs',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/leaflet.css', 'vendor/leaflet.js',
   'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/maplibre-gl.js'];

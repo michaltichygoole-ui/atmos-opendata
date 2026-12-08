@@ -30,3 +30,11 @@ The browser test also passed with WebGL disabled: Leaflet loaded, reduced motion
 - The map checks cover 10 layers, versioned forecast sequences, dateline wind interpolation, missing data and transparent precipitation cutoffs.
 - Chromium at 390 px and 1440 px verified that a colored raster reaches the WebGL canvas, particles move, the timeline plays, and an unavailable next raster retains the last valid frame and time. The Leaflet renderer was exercised with WebGL disabled.
 - The model atlas collects 1,638 unique Open-Meteo locations across the three sample grids. Production refreshes use versioned rasters, and the static browsing tests use both a controlled fixture and the real staged provider output.
+
+## Atmos Earth 2.0
+
+- Eight Python and eighteen JavaScript tests cover the existing catalogs and grids, raster masks, regional quadrant selection, forecast parsing, observations metadata, Web Mercator BBOX, date spacing, and failure handling.
+- Chromium at 390 px and 1440 px tested the existing forecast and offline flow, WebGL drawing, Leaflet without WebGL, city labels, Czech radar, satellite/radar selection, model playback and preservation of the last valid frame.
+- A separate Chromium smoke test used real provider responses obtained via verified HTTPS. It opened Czechia at zoom 9, loaded the actual regional PNG quadrants, city labels, OpenFreeMap and CZRAD. It loaded live GeoMet metadata and tiles over New York. Over Sal and the Atlantic, it confirmed IMERG appeared without a radar provider and tested the embedded map bridge. No physical Android device was available.
+- The IFS request returned aligned numeric air temperature, wind speed and direction, and WMO code for Prague, Berlin, London, Paris, New York, Los Angeles, Tokyo, Sydney, Cairo, Cape Town, São Paulo, Reykjavík and Sal. City atlas values are interpolated from the declared model grid, so agreement with single-point forecasts at other coordinates or grid resolution is not required.
+- Before/after screenshots and network measurements cover six viewport sizes. See [UX audit](UX_AUDIT.md). Spatial coverage was checked against provider extents and actual asset requests, rather than a global per-pixel verification. No hardware FPS, heap growth, long-duration battery or physical Pixel 10 benchmarks are claimed.

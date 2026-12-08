@@ -194,6 +194,16 @@ function renderDay() {
 function range(item, prefix = 'temperature_2m') {
   return ['min','max'].map(end => formatMeasure(item[prefix + '_' + end],'temperature',locale)).join(' / ');
 }
+let atlasTime;
+function renderPointTime() {
+  const point = el('point-at-time');
+  const instant = Date.parse(atlasTime)/1000;
+  const hour = Number.isFinite(instant) && result?.forecast.hours.find(row=>Math.abs(row.time-instant)<=1800);
+  point.textContent = hour ? [t('selectedMapTime'),clock(hour.time,true),value(hour,'temperature_2m'),
+    providers[result.forecast.source].name].join(' · ') : '';
+}
+document.addEventListener('atmos:map-time',event=>{atlasTime=event.detail;renderPointTime();});
+
 function render() {
   const {forecast, fetched, cached} = result;
   showPlace();
@@ -235,6 +245,7 @@ function render() {
   }));
   renderDay();
   el('forecast').hidden = false;
+  renderPointTime();
   updateComparison();
 }
 
@@ -283,6 +294,7 @@ async function refresh() {
   result = null;
   el('place-time').textContent = '';
   el('current-meta').textContent = '';
+  el('point-at-time').textContent = '';
   compareResult = undefined;
   el('compare').disabled = false;
   el('compare-result').replaceChildren();
@@ -323,29 +335,49 @@ async function refresh() {
 document.addEventListener('atmos:place', event => {
   place = event.detail;
   day = undefined;
-  refresh();
+  if (!document.documentElement.classList.contains('embedded')) refresh();
 });
 document.addEventListener('atmos:place-name', event => {place = event.detail; showPlace();});
 
-const compact = matchMedia('(max-width:900px)');
 const openForecast = document.querySelector('.open-forecast');
 const closeForecast = el('close-forecast');
+const expand = el('expand-forecast');
 const detail = el('detail');
 function closeSheet(restoreFocus = true) {
-  document.documentElement.classList.remove('forecast-sheet-open');
-  closeForecast.hidden = true;
+  document.documentElement.classList.remove('forecast-sheet-open','forecast-expanded');
+  expand.setAttribute('aria-pressed','false');
+  detail.hidden = true;
+  openForecast.setAttribute('aria-expanded','false');
   if (restoreFocus) openForecast.focus();
 }
-openForecast.addEventListener('click', event => {
-  if (!compact.matches) return;
-  event.preventDefault();
+function showSheet() {
+  if (document.documentElement.classList.contains('embedded')) return;
   document.documentElement.classList.add('forecast-sheet-open');
+  detail.hidden = false;
   detail.scrollTop = 0;
-  closeForecast.hidden = false;
+  openForecast.setAttribute('aria-expanded','true');
   closeForecast.focus();
-});
+}
+openForecast.setAttribute('aria-expanded','false');
+openForecast.setAttribute('aria-controls','detail');
+openForecast.addEventListener('click', event => {event.preventDefault(); showSheet();});
 closeForecast.addEventListener('click', () => closeSheet());
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !closeForecast.hidden) closeSheet();
+expand.addEventListener('click',() => {
+  const active = document.documentElement.classList.toggle('forecast-expanded');
+  expand.setAttribute('aria-pressed',String(active));
 });
-compact.addEventListener('change', () => closeSheet(false));
+document.addEventListener('atmos:open-detail',showSheet);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !detail.hidden) closeSheet();
+});
+if (location.hash === '#detail') requestAnimationFrame(showSheet);
+
+const theme = el('theme');
+const storedTheme = readStorage('atmos-theme','system');
+if (storedTheme === 'light' || storedTheme === 'dark') document.documentElement.dataset.theme = storedTheme;
+theme.addEventListener('click',() => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  writeStorage('atmos-theme',root.dataset.theme);
+});

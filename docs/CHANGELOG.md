@@ -23,3 +23,11 @@
 - Added ten geographic forecast layers, nine forecast frames, a display-unit legend and optional animated wind vectors.
 - Added successively finer snapshots for the world, central Europe and Czechia. These are server-rendered from bounded Open-Meteo point batches.
 - Modelled precipitation and snowfall are labeled as three-hour accumulations. Point forecasts, location selection, favorites and the dashboard remain available when map assets fail.
+
+## Atmos Earth 2.0
+
+- Full-viewport map, compact controls, accessible expanding forecast drawer and theme selection.
+- City weather synchronized with valid model time, local day/night symbols, collision checks and saved layer favorites.
+- Separate ČHMÚ/GeoMet radar, NASA IMERG precipitation estimate and combined observational view. Per-source ages and native legends.
+- Additional IFS model fields, viewport-aware regional PNG quadrants, UTC timeline option, wind controls and performance profiles.
+- Additive shared map catalog under API v1 and a validated embedded map command for Flutter.

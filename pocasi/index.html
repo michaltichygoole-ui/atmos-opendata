@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="weather.css">
+<link rel="stylesheet" href="earth2.css">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <script defer src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
@@ -20,14 +21,18 @@
 <script type="module" src="weather.mjs"></script>
 <script type="module" src="earth.mjs"></script>
 <script type="module" src="atlas.mjs"></script>
+<script type="module" src="city-weather.mjs"></script>
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Přejít na obsah</a>
-<header><nav aria-label="Hlavní navigace" data-i18n-aria="navigation"><a class="brand" href="./"><span aria-hidden="true">◉</span> Atmos <strong>Earth</strong></a><div class="earth-links"><a href="sources/" data-i18n="sources">Zdroje mapy</a><a href="../">OpenData</a></div></nav></header>
+<header><nav aria-label="Hlavní navigace" data-i18n-aria="navigation"><a class="brand" href="./"><span aria-hidden="true">◉</span> Atmos <strong>Earth</strong></a><div class="earth-links"><a class="open-forecast" href="#detail" data-i18n="openForecast">Předpověď</a><button id="theme" type="button" data-i18n="theme">Motiv</button><a href="sources/" data-i18n="sources">Zdroje mapy</a><a href="../">OpenData</a></div></nav></header>
 <main id="main">
   <div class="earth-view">
     <div id="map" aria-label="Interaktivní mapa světa" data-i18n-aria="map"></div>
+    <div id="observation-images" aria-hidden="true"></div>
     <canvas id="wind-flow" aria-hidden="true"></canvas>
+    <div id="radar-coverage" aria-hidden="true"></div>
+    <div id="city-weather" aria-label="Počasí nad městy"></div>
     <div class="earth-tools">
       <div class="map-panel">
       <form id="search" role="search">
@@ -56,15 +61,21 @@
       </div>
       <div class="atlas-layers" id="atlas-layers" hidden>
         <div class="atlas-chips" id="atlas-chips" role="group" data-i18n-aria="atlasLayer"></div>
-        <label><span data-i18n="atlasLayer">Vrstva předpovědi</span><select id="atlas-layer"></select></label>
+        <div class="layer-select"><label><span data-i18n="atlasLayer">Vrstva předpovědi</span><select id="atlas-layer"></select></label>
+          <button type="button" id="atlas-favorite" aria-label="Oblíbená vrstva" data-i18n-aria="layerFavorite" aria-pressed="false">☆</button></div>
         <details>
           <summary data-i18n="atlasSettings">Nastavení mapy</summary>
           <label><span data-i18n="opacity">Průhlednost vrstvy</span><input id="atlas-opacity" type="range" min="0" max="100" value="65"></label>
+          <label id="atlas-satellite-control" hidden><span data-i18n="satelliteOpacity">Průhlednost satelitního doplnění</span><input id="atlas-satellite-opacity" type="range" min="0" max="100" value="65"></label>
+          <label class="atlas-toggle"><input id="atlas-coverage" type="checkbox"><span data-i18n="coverageEnvelope">Orientační rozsah radaru</span></label>
+          <label class="atlas-toggle"><input id="atlas-cities" type="checkbox" checked><span data-i18n="cityWeather">Počasí nad městy</span></label>
+          <label><span data-i18n="performance">Výkon</span><select id="atlas-performance"><option value="eco">ECO</option><option value="balanced" selected>BALANCED</option><option value="ultra">ULTRA</option></select></label>
+          <label><span data-i18n="windSpeedControl">Rychlost proudnic</span><input id="atlas-flow-speed" type="range" min="50" max="200" value="100"></label>
+          <label><span data-i18n="windTrailControl">Délka proudnic</span><input id="atlas-trail" type="range" min="65" max="95" value="87"></label>
           <label class="atlas-toggle"><input id="atlas-particles" type="checkbox" checked><span data-i18n="particles">Animace větru</span></label>
         </details>
       </div>
     </div>
-    <a class="open-forecast" href="#detail" data-i18n="daily">Denní předpověď</a>
     <div class="timeline point-summary" aria-live="polite">
       <strong id="map-place"></strong>
       <span id="map-weather"></span>
@@ -78,13 +89,15 @@
         <label class="sr-only" for="atlas-speed" data-i18n="frames">Rychlost přehrávání</label>
         <select id="atlas-speed"><option value="2400">0.5×</option><option value="1200" selected>1×</option><option value="600">2×</option></select>
         <output id="atlas-valid" for="atlas-step"></output>
+        <button id="atlas-utc" type="button" aria-pressed="false">UTC</button>
       </div>
       <div id="atlas-legend" class="atlas-legend" data-i18n-aria="legend"></div>
       <p id="atlas-status" role="status"></p>
     </div>
   </div>
-  <aside class="forecast-panel" id="detail" aria-labelledby="place">
-    <button id="close-forecast" type="button" data-i18n="backToMap" hidden>Zpět na mapu</button>
+  <aside class="forecast-panel" id="detail" aria-labelledby="place" hidden>
+    <button id="expand-forecast" type="button" aria-pressed="false" data-i18n="expandForecast">Zvětšit</button>
+    <button id="close-forecast" type="button" data-i18n="backToMap">Zpět na mapu</button>
     <div class="place-top">
       <details id="place-menu">
         <summary><h1 id="place">Praha</h1></summary>
@@ -106,6 +119,7 @@
     <p id="place-meta"></p>
     <p id="place-time"></p>
     <p id="current-meta"></p>
+    <p id="point-at-time" aria-live="polite"></p>
     <p id="forecast-status" role="status" data-i18n="loading"></p>
     <div id="forecast" hidden>
       <section id="current-card">
