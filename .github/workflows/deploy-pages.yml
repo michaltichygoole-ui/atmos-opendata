@@ -12,27 +12,23 @@ on:
         default: true
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 concurrency:
   group: atmos-pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      publish: ${{ steps.central.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-        id: pages
       - run: python3 -m unittest discover -s tests -v
       - run: node --test tests/*.test.mjs
       - name: Build and verify catalog
         env:
-          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           if ! curl --silent --fail --max-time 10 --max-filesize 1048576 "$BASE_URL/api/v1/health.json" -o previous.json; then
@@ -44,7 +40,7 @@ jobs:
         id: central
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 -m venv "$RUNNER_TEMP/atmos-atlas"
@@ -58,6 +54,17 @@ jobs:
         if: steps.central.outputs.publish == 'true'
         with:
           path: dist
+  deploy:
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
-        if: steps.central.outputs.publish == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
         id: deployment
