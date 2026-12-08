@@ -13,3 +13,10 @@ test('observational time domains preserve spacing, limits and distinct actual ti
   assert.ok(intersects([13,49,15,51],coverage.chmi));
   assert.equal(intersects([-27,8,-20,17],coverage.canada),false);
 });
+
+test('optical satellite dates expand as UTC days and respect the frame cap',()=>{
+  const domain='2026-12-03/2026-12-08/P1D';
+  assert.deepEqual(expandTimes(domain,2).map(time=>new Date(time).toISOString().slice(0,10)),[
+    '2026-12-07','2026-12-08',
+  ]);
+});

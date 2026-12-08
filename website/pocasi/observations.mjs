@@ -3,6 +3,8 @@ const canada = 'https://geo.weather.gc.ca/geomet';
 const nasa = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
 const satelliteId = 'IMERG_Precipitation_Rate_30min';
 const matrix = 'GoogleMapsCompatible_Level6';
+const dailySatelliteId = 'VIIRS_NOAA20_CorrectedReflectance_TrueColor';
+const dailyMatrix = 'GoogleMapsCompatible_Level9';
 const minute = 60000;
 
 export const coverage = {
@@ -19,10 +21,12 @@ export function expandTimes(value,limit=60) {
     const [start,end,interval] = token.trim().split('/');
     const finish = Date.parse(end || start);
     if (!Number.isFinite(finish)) continue;
-    const step = /^PT(\d+)M$/.exec(interval)?.[1];
-    if (!step || !Number(step)) {values.push(finish); continue;}
+    const minutes = /^PT(\d+)M$/.exec(interval)?.[1];
+    const days = /^P(\d+)D$/.exec(interval)?.[1];
+    const step = Number(minutes || 0)*minute + Number(days || 0)*86400000;
+    if (!step) {values.push(finish); continue;}
     const earliest = Date.parse(start);
-    for (let i=0,time=finish;i<limit && time>=earliest;i++,time=finish-i*Number(step)*minute) values.push(time);
+    for (let i=0,time=finish;i<limit && time>=earliest;i++,time=finish-i*step) values.push(time);
   }
   return [...new Set(values)].sort((a,b)=>a-b).slice(-limit);
 }
@@ -83,7 +87,7 @@ async function chmiTimes(now) {
 const cache = new Map();
 async function timesFor(source,now) {
   const old = cache.get(source);
-  if (old && now-old.time<5*minute) return old.values;
+  if (old && now-old.time<(source==='viirs' ? 60 : 5)*minute) return old.values;
   let values;
   if (source==='chmi') values = await chmiTimes(now);
   if (source==='canada') {
@@ -95,11 +99,20 @@ async function timesFor(source,now) {
     const doc = await xml(nasa+'1.0.0/'+satelliteId+'/default/'+matrix+'/all/'+from+'--'+to+'.xml');
     values = expandTimes(doc.querySelector('Domain')?.textContent,49);
   }
+  if (source==='viirs') {
+    const from = day(now-7*86400000), to = day(now);
+    const doc = await xml(nasa+'1.0.0/'+dailySatelliteId+'/default/'+dailyMatrix+'/all/'+from+'--'+to+'.xml');
+    values = expandTimes(doc.querySelector('Domain')?.textContent,8);
+  }
   cache.set(source,{time:now,values});
   return values;
 }
 
 export async function observationFrames(id,view,now=Date.now()) {
+  if (id==='viirs') return (await timesFor(id,now)).filter(time=>time<=now).map(time=>({
+    time,images:[{area:id,time,maxzoom:9,
+      template:nasa+dailySatelliteId+'/default/'+day(time)+'/'+dailyMatrix+'/{z}/{y}/{x}.jpeg'}],
+  }));
   const sources = [...(id==='radar' ? [] : ['imerg']),
     ...(intersects(view,coverage.chmi) ? ['chmi'] : []),
     ...(intersects(view,coverage.canada) ? ['canada'] : [])];
@@ -122,6 +135,8 @@ export async function observationFrames(id,view,now=Date.now()) {
 }
 
 export const observationCredits = {
+  viirs:{name:'NASA EOSDIS GIBS · NOAA-20 VIIRS',note:'opticalSatelliteType',
+    url:'https://worldview.earthdata.nasa.gov/?l=VIIRS_NOAA20_CorrectedReflectance_TrueColor'},
   imerg:{name:'NASA EOSDIS GIBS · GPM IMERG',note:'satelliteType',
     url:'https://gibs.earthdata.nasa.gov/legends/GPM_Precipitation_Rate_H.png'},
   canada:{name:'Environment and Climate Change Canada · GeoMet',note:'radarType',

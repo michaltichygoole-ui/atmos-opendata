@@ -6,7 +6,7 @@ from urllib.error import HTTPError, URLError
 ATLAS_DEPS = all(importlib.util.find_spec(name) for name in ('numpy','PIL'))
 if ATLAS_DEPS:
     import numpy as np
-    from scripts.refresh_atlas import finer_grid_mask, interpolate, paint, transient_error
+    from scripts.refresh_atlas import finer_grid_mask, interpolate, isobars, paint, transient_error
 
 
 @unittest.skipUnless(ATLAS_DEPS, 'Install scripts/requirements-atlas.txt for renderer tests')
@@ -28,6 +28,11 @@ class AtlasRenderingTests(unittest.TestCase):
             {'threshold':.1,'stops':[[.1,'#0000ff'],[5,'#ff0000']]},230))
         self.assertEqual(rgba[0,:,3].tolist(),[0,0,230,230])
         self.assertEqual(rgba[0,-1,:3].tolist(),[255,0,0])
+
+    def test_isobars_follow_four_hpa_bands_and_leave_missing_data_clear(self):
+        field = np.array([[999.,1000.,1003.,1004.,np.nan]])
+        alpha = np.asarray(isobars(field,220,np.array([[1.,1.,1.,.5,1.]])))[0,:,3]
+        self.assertEqual(alpha.tolist(),[0,220,0,110,0])
 
     def test_only_transient_network_and_gateway_failures_are_retried(self):
         self.assertTrue(transient_error(URLError(TimeoutError())))

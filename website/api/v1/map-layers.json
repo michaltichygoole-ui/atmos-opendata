@@ -13,6 +13,11 @@
     "vectorTemplate": "../../pocasi/data/atlas/{version}-{area}-vectors-{index}.json",
     "cities": "../../pocasi/data/cities.json",
     "cityWeatherTemplate": "../../pocasi/data/atlas/{version}-cities-{index}.json",
+    "isobars": {
+      "manifestFlag": "isobars",
+      "intervalHPa": 4,
+      "rasterTemplate": "../../pocasi/data/atlas/{version}-{area}-isobars-{index}.png"
+    },
     "cityWeatherFields": ["temperature_c","wind_speed_kmh","wind_from_degrees","wmo_code"],
     "projection": "EPSG:3857",
     "terms": "https://open-meteo.com/en/terms"
@@ -54,6 +59,16 @@
       "layer": "IMERG_Precipitation_Rate_30min",
       "tileTemplate": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/{time}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png",
       "legend": "https://gibs.earthdata.nasa.gov/legends/GPM_Precipitation_Rate_H.png",
+      "terms": "https://nasa-gibs.github.io/gibs-api-docs/"
+    },
+    {
+      "id": "viirs",
+      "kind": "daily_optical_imagery",
+      "credit": "NASA EOSDIS GIBS · NOAA-20 VIIRS",
+      "format": "WMTS",
+      "projection": "EPSG:3857",
+      "layer": "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+      "tileTemplate": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/{date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpeg",
       "terms": "https://nasa-gibs.github.io/gibs-api-docs/"
     }
   ]

@@ -148,6 +148,22 @@ def paint(values, layer, fade):
     return Image.fromarray(np.dstack((rgb,np.where(valid,fade,0))).astype(np.uint8))
 
 
+def isobars(values, fade, mask):
+    """Trace crossings of 4 hPa bands in the interpolated pressure field."""
+    bands = np.floor(values / 4)
+    line = np.zeros(values.shape, dtype=bool)
+    for left, right, destination in (
+        (bands[:, :-1], bands[:, 1:], line[:, 1:]),
+        (bands[:-1, :], bands[1:, :], line[1:, :]),
+    ):
+        destination |= np.isfinite(left) & np.isfinite(right) & (left != right)
+    alpha = np.where(line, fade, 0)
+    if mask is not None:
+        alpha = alpha * mask
+    rgb = np.broadcast_to([249, 253, 255], (*values.shape, 3))
+    return Image.fromarray(np.dstack((rgb, alpha)).astype(np.uint8))
+
+
 def city_frames(staging,version,rows,indices):
     cities = json.loads((ROOT/'website/pocasi/data/cities.json').read_text())
     values = []
@@ -209,7 +225,7 @@ def snapshots(stamps, rows, out):
                    'lats':[lats[0],lats[-1]],'lons':[lons[0],lons[-1]],'width':len(lons),'height':len(lats)}
              for key,(lats,lons,bounds,_) in GRID.items()}
     manifest = {'version':version,'created':created.isoformat(),'model':'ECMWF IFS 0.25° · Open-Meteo',
-                'regions':grids,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS),'cityWeather':True}
+                'regions':grids,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS),'cityWeather':True,'isobars':True}
     with tempfile.TemporaryDirectory(dir=out) as staging:
         scratch = Path(staging)
         next_area = {'world':'europe','europe':'czechia'}
@@ -227,7 +243,12 @@ def snapshots(stamps, rows, out):
                     values = field[:,:,index-2:index+1].sum(axis=-1) if layer.get('aggregate') == 'total' else field[:,:,index]
                     if not np.any(np.isfinite(values)):
                         raise ValueError(f'No valid values for {area}/{id}/{frame}')
-                    png = paint(interpolate(values,bounds,size,lats,lons),layer,fade)
+                    surface = interpolate(values,bounds,size,lats,lons)
+                    png = paint(surface,layer,fade)
+                    if id == 'pressure':
+                        isobars(surface,fade,None).save(scratch/f'{version}-{area}-isobars-{frame}.png',compress_level=4)
+                        if mask is not None:
+                            isobars(surface,fade,mask).save(scratch/f'{version}-{area}-isobars-masked-{frame}.png',compress_level=4)
                     png.save(scratch/f'{version}-{area}-{id}-{frame}.png',compress_level=4)
                     # Above the finer grid, dry/missing pixels must not reveal false
                     # precipitation from the coarser raster below.
