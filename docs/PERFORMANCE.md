@@ -1,5 +1,7 @@
 # Performance
 
-Each of the four observed 1° GFS steps is 521,280 bytes uncompressed. The total published binary snapshot is 2,085,120 bytes, plus a manifest under 2 KB. The client requests only the active step, without prefetch, and maintains a two-frame memory cache (1,042,560 raw bytes). The service worker retains at most two downloaded frames. Browser module startup and rendering are separate from forecast fetches.
+The map uses pre-rendered PNGs and small vector and city files. Browser meteorological traffic is proportional to the active layer and visible grid areas. Open-Meteo point-grid requests are made only during snapshot preparation. The optional observational sources supply ready-to-render tiles or PNG images and have no app backend.
 
-The scalar raster uses a 6-pixel sampling stride. Wind uses at most 1,600 particles and a 28 ms minimum draw interval, with fewer particles on smaller screens. Rendering and playback pause when the tab is hidden. Pixel 10 throughput, battery impact and sustained FPS have not been measured.
+The performance profiles limit particle and label density and choose when to add regional detail. Quadrants reduce downloads when zoomed into part of a regional image. Older frames and city assets use bounded client caches. The selected location forecast retains its existing last-good offline cache.
+
+See [UX audit](UX_AUDIT.md) for before/after timings and full-viewport screenshots. The instrumented metric is elapsed time until visible status or legend, not GPU first paint. The reported byte totals are decoded response bodies received by the audit runner. Screenshot tests use Chromium software WebGL. Physical Pixel 10 benchmarks, performance traces for heap/long tasks/FPS, and long-duration battery testing were not performed.

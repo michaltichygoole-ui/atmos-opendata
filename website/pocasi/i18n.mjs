@@ -1,4 +1,27 @@
 const messages = {
+  atlas_dew:['Rosný bod','Dew point'], atlas_solar:['Sluneční záření','Solar radiation'],
+  atlas_cape:['Bouřkový potenciál · CAPE','Convective potential · CAPE'],
+  'atlas_snow-cover':['Výška sněhové pokrývky','Snow depth'],
+
+  layerFavorite:['Oblíbená vrstva','Favorite layer'],
+  satelliteOpacity:['Průhlednost satelitního doplnění','Satellite overlay opacity'],
+  coverageEnvelope:['Orientační rozsah radaru','Indicative radar extent'],
+  selectedMapTime:['Bodová předpověď pro čas mapy','Point forecast at map time'],
+
+  openForecast:['Předpověď','Forecast'],
+  cityWeather:['Počasí nad městy','City weather'], windFrom:['Vítr od','Wind from'],
+  theme:['Motiv','Theme'], performance:['Výkon','Performance'], expandForecast:['Zvětšit','Expand'],
+  windSpeedControl:['Rychlost proudnic','Flow speed'], windTrailControl:['Délka proudnic','Trail length'],
+  atlas_radar:['Radar · měření','Radar · observations'],
+  'atlas_precip-now':['Aktuální srážky · kombinace','Current precipitation · combined'],
+  atlas_imerg:['Satelitní odhad · IMERG','Satellite estimate · IMERG'],
+  radarType:['Radarový odhad intenzity','Radar-derived precipitation rate'],
+  reflectivityType:['Radarová odrazivost · dBZ','Radar reflectivity · dBZ'],
+  satelliteType:['Satelitní odhad · mm/h','Satellite estimate · mm/h'],
+  observationTime:['Pozorování · jednotlivé zdroje mají vlastní čas a legendu','Observations · each source has its own timestamp and legend'],
+  observationUnavailable:['Pro tento výřez nebo čas nejsou dostupné snímky.','No images are available for this view or time.'],
+  observationGap:['Část snímku je nedostupná','Some imagery is unavailable'],
+
   atlasLayer:['Vrstva předpovědi','Forecast layer'], atlasSettings:['Nastavení mapy','Map settings'],
   atlas_temperature:['Teplota','Temperature'], atlas_feels:['Pocitová teplota','Feels like'],
   atlas_wind:['Vítr','Wind'], atlas_gusts:['Nárazy','Gusts'],

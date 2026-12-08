@@ -27,6 +27,20 @@ const settings = {executablePath:process.env.CHROMIUM_PATH || undefined};
 const overlay = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGO8ZWP/nwEPYMInOXwUAABp+wJkMpQJXAAAAABJRU5ErkJggg==','base64');
 const transparent = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAD0lEQVR4nGNgGAUMDAwMAAEIAAGRKR9tAAAAAElFTkSuQmCC','base64');
 
+const cities = require('../website/pocasi/data/cities.json');
+async function interceptObserved(page) {
+  const now = new Date(Date.now() - 3*3600000);
+  const end = now.toISOString().slice(0,16) + ':00Z';
+  const start = new Date(now.getTime() - 12*3600000).toISOString().slice(0,16) + ':00Z';
+  await page.route('https://opendata.chmi.cz/**',route=>route.fulfill({body:overlay,contentType:'image/png'}));
+  await page.route('https://geo.weather.gc.ca/**',route=>route.request().url().includes('GetCapabilities')
+    ? route.fulfill({body:`<WMS><Dimension name="time">${start}/${end}/PT6M</Dimension></WMS>`,contentType:'application/xml'})
+    : route.fulfill({body:overlay,contentType:'image/png'}));
+  await page.route('https://gibs.earthdata.nasa.gov/**',route=>route.request().url().endsWith('.xml')
+    ? route.fulfill({body:`<Domains><Domain>${start}/${end}/PT30M</Domain></Domains>`,contentType:'application/xml'})
+    : route.fulfill({body:overlay,contentType:'image/png'}));
+}
+
 async function interceptAtlas(page) {
   const now = Date.now();
   if (process.env.ATMOS_LIVE_ATLAS === '1') return;
@@ -34,7 +48,7 @@ async function interceptAtlas(page) {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('manifest.json')) return route.fulfill({json:{
       version:'20261208T080000Z',created:new Date().toISOString(),model:'ECMWF IFS 0.25° · Open-Meteo',
-      layers:['wind','temperature','rain','cloud','pressure'],
+      layers:['wind','temperature','rain','cloud','pressure'],cityWeather:true,
       times:Array.from({length:9},(_,i)=>new Date(now - now%10800000 + i*10800000).toISOString()),
       regions:{
         world:{bounds:[-180,-85.05112878,180,85.05112878],width:4,height:3,spacing:90,lons:[-180,90],lats:[90,-90]},
@@ -42,6 +56,7 @@ async function interceptAtlas(page) {
         czechia:{bounds:[11.5,48.5,19.5,51.5],width:33,height:13,spacing:.25,lons:[11.5,19.5],lats:[51.5,48.5]},
       },
     }});
+    if (path.includes('-cities-')) return route.fulfill({json:cities.map(city=>city[0]==='Prague' ? [5,14,270,3] : null)});
     if (path.endsWith('.png')) return route.fulfill({body:overlay,contentType:'image/png'});
     const length = path.includes('czechia') ? 33*13 : path.includes('europe') ? 33*19 : 12;
     return route.fulfill({json:Array.from({length},()=>[7,1])});
@@ -49,6 +64,9 @@ async function interceptAtlas(page) {
 }
 
 async function intercept(page) {
+  await page.route('https://tiles.openfreemap.org/**',route=>route.request().url().endsWith('/planet')
+    ? route.fulfill({json:{tilejson:'3.0.0',tiles:['https://tiles.openfreemap.org/mock/{z}/{x}/{y}.pbf'],minzoom:0,maxzoom:14,vector_layers:[]}})
+    : route.fulfill({body:Buffer.alloc(0),contentType:'application/x-protobuf'}));
   await page.route('https://tile.openstreetmap.org/**', route=>route.fulfill({body:transparent,contentType:'image/png'}));
   await page.route('https://photon.komoot.io/**',route=>route.fulfill({json:{features:[{
     properties:{locality:'Smíchov',district:'Praha 5',city:'Praha',country:'Česko'},
@@ -66,16 +84,17 @@ async function intercept(page) {
       const obsolete = [];
       page.setDefaultTimeout(14000);
       page.on('pageerror',error=>errors.push(error.message));
-      page.on('request',request=>{if (/maps\.dwd\.de|gibs\.earthdata|weather\.gov|mesonet\.agron/.test(request.url())) obsolete.push(request.url());});
+      page.on('request',request=>{if (/maps\.dwd\.de|weather\.gov|mesonet\.agron/.test(request.url())) obsolete.push(request.url());});
       await intercept(page);
       await interceptAtlas(page);
+      await interceptObserved(page);
       await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
       await page.route('https://air-quality-api.open-meteo.com/**',route=>route.fulfill({json:{
         timezone:'UTC',hourly_units:{pm2_5:'μg/m³'},hourly:{time:['2026-12-08T00:00'],pm2_5:[0],grass_pollen:[null]},
       }}));
       await page.route('https://marine-api.open-meteo.com/**',route=>route.fulfill({json:{hourly:{time:['2026-12-08T00:00'],wave_height:[null]}}}));
       const world = page.waitForResponse(response => /-world-wind-\d+\.png\?z=0/.test(response.url()) && response.ok());
-      await page.goto(url + (width > 900 ? '&zoom=6' : ''));
+      await page.goto(url+'&zoom=6');
       await page.locator('.maplibregl-map').waitFor();
       await world;
       await page.locator('#atlas-status').getByText(/ECMWF IFS/).waitFor();
@@ -121,7 +140,17 @@ async function intercept(page) {
       await page.getByRole('button',{name:'Pozastavit'}).click();
       await page.locator('#atlas-layer').selectOption('temperature');
       await page.locator('#atlas-legend').getByText(/°C/).first().waitFor();
-      await page.locator('#map-weather').getByText(/Zataženo/).waitFor();
+      await page.locator('#city-weather button').first().waitFor();
+      await page.locator('#atlas-layer').selectOption('radar');
+      await page.locator('#atlas-legend').getByText(/ČHMÚ/).waitFor();
+      await page.locator('#observation-images img').waitFor();
+      await page.locator('#atlas-layer').selectOption('precip-now');
+      await page.locator('#atlas-legend').getByText(/NASA/).waitFor();
+      await page.locator('#atlas-legend').getByText(/ČHMÚ/).waitFor();
+      await page.locator('#atlas-layer').selectOption('temperature');
+      await page.locator('#atlas-legend').getByText(/°C/).first().waitFor();
+      await page.locator('.open-forecast').click();
+      await page.locator('#condition').getByText(/Zataženo/).waitFor();
       await page.locator('#place').getByText('Praha 5 · Smíchov').waitFor();
       assert.equal(await page.locator('.day-card').count(),14);
       assert.equal(await page.locator('#overview-chart .bar').count(),48);
@@ -130,11 +159,13 @@ async function intercept(page) {
       await page.locator('.settings summary').click();
       await page.locator('#unit-mode').selectOption('custom');
       await page.locator('#custom-units select').first().selectOption('°F');
-      assert.match(await page.locator('#map-weather').innerText(),/°F/);
+      assert.match(await page.locator('#temperature').innerText(),/°F/);
       await page.locator('.settings summary').click();
       await page.locator('#atlas-legend').getByText(/°F/).first().waitFor();
+      await page.locator('#close-forecast').click();
       await page.getByRole('button',{name:'Uložit místo'}).click();
       await page.getByRole('button',{name:'Odebrat místo'}).waitFor();
+      await page.locator('.open-forecast').click();
       const air = page.locator('.product').filter({has:page.getByText('Kvalita ovzduší a pyl',{exact:true})});
       await air.locator('summary').click();
       await air.getByRole('button',{name:'Načíst data'}).click();
@@ -147,11 +178,13 @@ async function intercept(page) {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
       await page.evaluate(()=>navigator.serviceWorker.ready);
       await page.reload();
+      await page.locator('.open-forecast').click();
       await page.locator('#forecast').waitFor();
       await page.unroute('https://api.open-meteo.com/**');
       await page.route('https://api.open-meteo.com/**',route=>route.abort());
       await page.context().setOffline(true);
       await page.reload({waitUntil:'domcontentloaded'});
+      await page.locator('.open-forecast').click();
       await page.locator('#forecast-status').getByText(/Uložená předpověď/).waitFor();
       assert.deepEqual(errors,[]);
       assert.deepEqual(obsolete,[]);
@@ -168,6 +201,7 @@ async function intercept(page) {
     await page.goto(url);
     await page.locator('.leaflet-container').waitFor();
     await page.locator('img.leaflet-image-layer').first().waitFor();
+    await page.locator('.open-forecast').click();
     await page.locator('#forecast-status').getByText(/nepodařilo načíst/).waitFor();
     console.log('Leaflet fallback and forecast outage passed');
   } finally {await fallback.close();}

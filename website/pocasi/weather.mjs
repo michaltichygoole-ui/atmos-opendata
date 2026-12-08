@@ -1,3 +1,5 @@
+import {basemapStyle} from './basemap.mjs';
+import {xyzMercatorBBox} from './observations.mjs';
 import {getJSON, parsePlace} from './forecast.mjs';
 import {language, t} from './i18n.mjs';
 import {readStorage, writeStorage} from './units.mjs';
@@ -42,7 +44,7 @@ async function selectPlace(latitude, longitude, details) {
   if (!selected.name && saved?.key === key) Object.assign(selected,saved.place,{latitude,longitude});
   writeStorage('atmos-weather-last-place',{key,place:selected});
   document.dispatchEvent(new CustomEvent('atmos:place', {detail:selected}));
-  if (selected.name) return;
+  if (selected.name || document.documentElement.classList.contains('embedded')) return;
   try {
     await new Promise(resolve => setTimeout(resolve,450));
     if (signal.aborted) return;
@@ -113,23 +115,22 @@ function option(key, minimum, maximum, fallback) {
     ? value : fallback;
 }
 const previous = readStorage('atmos-weather-last-place',null)?.place;
-const canRestore = query.get('embed') !== '1' && !query.has('lat') && !query.has('lon') &&
+const embedded = ['1','true'].includes(query.get('embed'));
+const canRestore = !embedded && !query.has('lat') && !query.has('lon') &&
   Number.isFinite(previous?.latitude) && Number.isFinite(previous?.longitude) &&
   Math.abs(previous.latitude) <= 90 && Math.abs(previous.longitude) <= 180;
 const initial = canRestore ? previous : point;
 const latitude = option('lat', -90, 90, initial.latitude);
 const longitude = option('lon', -180, 180, initial.longitude);
 const zoom = option('zoom', 1, 18, 3.5);
-if (query.get('embed') === '1') document.documentElement.classList.add('embedded');
+if (embedded) document.documentElement.classList.add('embedded');
 
 let mapView;
 try {
   if (window.maplibregl && document.createElement('canvas').getContext('webgl2')) {
     mapView = new maplibregl.Map({
-    container:'map', center:[longitude, Math.max(-85, Math.min(85, latitude))], zoom, maxZoom:19, maxPitch:60,
-    style:{version:8, sources:{osm:{type:'raster', tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize:256, maxzoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}},
-      layers:[{id:'osm', type:'raster', source:'osm', paint:{'raster-saturation':-0.7,'raster-brightness-max':0.82}}]},
+    container:'map', center:[longitude, Math.max(-85, Math.min(85, latitude))], zoom, maxZoom:19, maxPitch:0, dragRotate:false,
+    style:basemapStyle(),
   });
   }
 } catch {
@@ -140,12 +141,34 @@ if (mapView) {
   mapView.addControl(new maplibregl.NavigationControl(), 'top-right');
   mapView.addControl(new maplibregl.ScaleControl(), 'bottom-left');
   if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl({container:byId('map').parentElement}), 'top-right');
+  mapView.touchZoomRotate.disableRotation();
   mapView.on('click', ({lngLat}) => selectPlace(lngLat.lat, lngLat.lng));
   let rasterRevision = 0;
   let rasterOpacity = .65;
+  const sources = new Map();
+  const overlays = byId('observation-images');
+  let external = [];
+  function positionExternal() {
+    for (const [image,[west,south,east,north]] of external) {
+      const first = mapView.project([west,north]), last = mapView.project([east,south]);
+      image.style.cssText = `left:${first.x}px; top:${first.y}px; width:${last.x-first.x}px; height:${last.y-first.y}px`;
+    }
+  }
+  mapView.on('move',positionExternal);
+  new MutationObserver(()=>{
+    for (const id of ['base-land','base-water','base-roads']) {
+      const current = basemapStyle().layers.find(layer=>layer.id===id);
+      if (mapView.getLayer(id)) for (const [key,value] of Object.entries(current.paint)) mapView.setPaintProperty(id,key,value);
+    }
+  }).observe(document.documentElement,{attributeFilter:['data-theme']});
+  mapView.on('error',event=>{
+    const area = event.sourceId?.replace(/^atlas-/,'');
+    if (['canada','imerg'].includes(area)) document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:area}));
+  });
   map = {
     select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
     zoom:() => mapView.getZoom(),
+    setZoom:value=>mapView.setZoom(value),
     bounds() {
       const area = mapView.getBounds();
       return [area.getWest(),area.getSouth(),area.getEast(),area.getNorth()];
@@ -158,28 +181,52 @@ if (mapView) {
       rasterOpacity = opacity;
       const apply = () => {
         if (revision !== rasterRevision) return;
-        for (const id of ['atlas-world','atlas-europe','atlas-czechia']) {
-          if (mapView.getLayer(id)) mapView.removeLayer(id);
-          if (mapView.getSource(id)) mapView.removeSource(id);
+        const active = new Set(tiles.filter(tile=>!tile.externalImage).map(tile=>'atlas-'+tile.area));
+        for (const id of sources.keys()) if (!active.has(id)) {
+          mapView.removeLayer(id);
+          mapView.removeSource(id);
+          sources.delete(id);
         }
+        overlays.style.opacity = opacity;
+        external = tiles.filter(tile=>tile.externalImage).map(tile=>{
+          const image = new Image();
+          image.src = tile.url;
+          return [image,tile.bounds];
+        });
+        overlays.replaceChildren(...external.map(([image])=>image));
+        positionExternal();
         for (const tile of tiles) {
+          if (tile.externalImage) continue;
           const id = 'atlas-' + tile.area;
-          const [west,south,east,north] = tile.bounds;
-          mapView.addSource(id,tile.area === 'world' ? {
-            type:'raster',tiles:[tile.url + '?z={z}'],tileSize:512,maxzoom:0,
+          const options = tile.template || tile.area === 'world' ? {
+            type:'raster',tiles:[tile.template || tile.url + '?z={z}'],tileSize:tile.template ? 256 : 512,
+            maxzoom:tile.maxzoom ?? 0,bounds:tile.template ? tile.bounds : undefined,attribution:tile.attribution,
           } : {
-            type:'image',url:tile.url,coordinates:[[west,north],[east,north],[east,south],[west,south]],
-          });
-          mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':0,'raster-opacity':rasterOpacity}});
+            type:'image',url:tile.url,coordinates:[
+              [tile.bounds[0],tile.bounds[3]],[tile.bounds[2],tile.bounds[3]],
+              [tile.bounds[2],tile.bounds[1]],[tile.bounds[0],tile.bounds[1]],
+            ],
+          };
+          const prior = mapView.getSource(id);
+          if (prior) {
+            if (options.type==='raster') prior.setTiles(options.tiles);
+            else prior.updateImage({url:options.url,coordinates:options.coordinates});
+            mapView.setPaintProperty(id,'raster-opacity',rasterOpacity * (tile.opacityScale ?? 1));
+          } else {
+            mapView.addSource(id,options);
+            mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':120,'raster-opacity':rasterOpacity * (tile.opacityScale ?? 1)}},'base-borders');
+          }
+          sources.set(id,tile.opacityScale ?? 1);
         }
       };
-      if (mapView.getLayer('osm')) apply();
+      if (mapView.getLayer('base-borders')) apply();
       else mapView.once('load',apply);
     },
     setWeatherOpacity(opacity) {
       rasterOpacity = opacity;
-      for (const id of ['atlas-world','atlas-europe','atlas-czechia']) {
-        if (mapView.getLayer(id)) mapView.setPaintProperty(id,'raster-opacity',opacity);
+      overlays.style.opacity = opacity;
+      for (const id of sources.keys()) {
+        if (mapView.getLayer(id)) mapView.setPaintProperty(id,'raster-opacity',opacity * sources.get(id));
       }
     },
   };
@@ -193,9 +240,13 @@ if (mapView) {
   marker = L.circleMarker([latitude, longitude], {radius:9, color:'#10212a', fillColor:'#46e2b9', fillOpacity:1}).addTo(mapView);
   mapView.on('click', ({latlng}) => selectPlace(latlng.lat, latlng.lng));
   let weather = [];
+  const WMSTiles = L.TileLayer.extend({getTileUrl(coords) {
+    return this._url.replace('{bbox-epsg-3857}',xyzMercatorBBox(coords.x,coords.y,coords.z));
+  }});
   map = {
     select(lat, lon) {marker.setLatLng([lat, lon]); mapView.panTo([lat, lon]);},
     zoom:() => mapView.getZoom(),
+    setZoom:value=>mapView.setZoom(value),
     bounds() {
       const area = mapView.getBounds();
       return [area.getWest(),area.getSouth(),area.getEast(),area.getNorth()];
@@ -206,11 +257,17 @@ if (mapView) {
     setWeather(tiles,opacity) {
       weather.forEach(overlay => overlay.remove());
       weather = tiles.map(tile => {
+        const bounds = tile.bounds ? [[tile.bounds[1],tile.bounds[0]],[tile.bounds[3],tile.bounds[2]]] : undefined;
+        if (tile.template) {
+          const Tile = tile.template.includes('{bbox-epsg-3857}') ? WMSTiles : L.TileLayer;
+          return new Tile(tile.template,{opacity:opacity * (tile.opacityScale ?? 1),maxNativeZoom:tile.maxzoom,maxZoom:19,bounds,atlasOpacityScale:tile.opacityScale,
+            attribution:tile.attribution}).on('tileerror',()=>document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:tile.area}))).addTo(mapView);
+        }
         const [west,south,east,north] = tile.bounds;
         return L.imageOverlay(tile.url,[[south,west],[north,east]],{opacity,interactive:false}).addTo(mapView);
       });
     },
-    setWeatherOpacity(opacity) {weather.forEach(overlay => overlay.setOpacity(opacity));},
+    setWeatherOpacity(opacity) {weather.forEach(overlay => overlay.setOpacity(opacity * (overlay.options.atlasOpacityScale ?? 1)));},
   };
 }
 window.atmosMap = map;

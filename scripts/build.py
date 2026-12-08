@@ -96,7 +96,7 @@ def publish(output, sources, health_rows, now, base_url):
     ordering = [identifier for identifier in ROUTES if identifier in active_ids]
     ordering.sort(key=lambda identifier: statuses.get(identifier) == 'unavailable')
     values = {
-        'manifest': {'endpoints': {name: name + '.json' for name in FILES}},
+        'manifest': {'endpoints': {name: name + '.json' for name in FILES + ('map-layers',)}},
         'sources': {'items': [{k: v for k, v in s.items() if k != 'probe'} for s in sources]},
         'models': {'items': [{'sourceId': s['id'], 'name': s['model'], 'enabled': s['enabled'],
                              'coverage': s['coverage']} for s in sources if s['model']]},

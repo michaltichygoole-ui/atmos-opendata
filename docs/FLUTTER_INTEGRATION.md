@@ -1,7 +1,15 @@
 # Flutter integration
 
-Open the hosted weather explorer from Flutter, for example:
+Start with the versioned additive catalog at [api/v1/map-layers.json](https://michaltichygoole-ui.github.io/atmos-opendata/api/v1/map-layers.json). Relative asset links resolve against that catalog URL. Read the mutable atlas manifest before resolving immutable assets; use regions, times and version from that response. Forecast PNGs are EPSG:3857 georeferenced images. Optional regionalChunks advertises exact quarter crops. Quadrants 0,1,2,3 are NW, NE, SW, SE; the horizontal boundary splits longitude, and the vertical boundary splits Web Mercator y. Precipitation uses masked coarser imagery when drawing a finer grid above it. Vector samples are [u,v] in m/s, row-major from north-west; null means missing data. City weather fields are listed in the catalog.
 
-`/atmos-opendata/pocasi/?lat=50.0755&lon=14.4378&zoom=7&embed=1`
+For native rendering, use the direct provider formats and credits from observations. For GeoMet negotiate advertised UTC time from WMS capabilities and retain its native legend. For CHMI the full PNG bounds and indicative measurement envelope differ. Verify each timestamp before treating the frame as available. For combined imagery keep separate age/type labels.
 
-The active parameters are `lat`, `lon`, `zoom`, `lang` and `embed=1`. Embed mode hides site navigation and the separate dashboard, and shows the Open-Meteo point summary on the map. Legacy links can still select their location. The `layer` query parameter selects a layer such as `wind`, `temperature` or `rain`. An optional ISO-8601 `time` selects a frame if it is still in the published snapshot. The map uses the data available in that snapshot.
+For WebView load the verified Atmos HTTPS origin and allow-list its navigation:
+
+    /atmos-opendata/pocasi/?embed=true&layer=radar&lat=50.08&lon=14.43&zoom=8
+
+The original embed=1 also works. The normal header and point drawer are suppressed. After the page initializes, the hosting Flutter WebView can call the local page function:
+
+    window.AtmosEarth?.setView({lat: 50.08, lon: 14.43, zoom: 8, layer: 'radar'})
+
+Only finite, in-range coordinates and published layer IDs are accepted; zoom is clamped. Optional time is an ISO timestamp. The function returns a boolean indicating whether the command was accepted. This bridge does not listen for arbitrary cross-origin messages. Pass structured JSON serialized from trusted values. Android source was unavailable, so no native Flutter integration or on-device WebView regression was tested.
