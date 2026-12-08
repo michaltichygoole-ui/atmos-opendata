@@ -23,3 +23,5 @@ Each refresh batches fewer than 1,650 points into groups of 48 or fewer and star
 The forecast atlas adds dew point, shortwave radiation, CAPE and snow depth from the verified IFS request, plus WMO condition codes for city labels. The expanded batch has 16 hourly variables over 27 hours and starts one batch of up to 48 locations every nine seconds. See [city weather](CITY_WEATHER.md) and [observation providers](GLOBAL_RADAR.md). Forecast, radar and satellite data are each identified in the map.
 
 MapLibre uses the OpenFreeMap public vector endpoint and retains OpenStreetMap attribution. Leaflet keeps the existing OSM raster fallback subject to its tile policy.
+
+Liquid Glass používá stejné modelové a srážkové služby a přidává optický NOAA‑20 VIIRS přes NASA GIBS. Izobary jsou odvozené z již odebraného tlakového pole ECMWF IFS. Kombinace mapových vrstev načítá statické snímky z GitHub Pages. [Oceánské produkty v detailu místa](OCEAN_DATA.md)

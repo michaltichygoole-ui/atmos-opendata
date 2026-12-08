@@ -52,3 +52,7 @@ python3 scripts/refresh_atlas.py --out dist/pocasi/data/atlas
 ```
 
 This optional command uses the Open-Meteo request budget documented in [data sources](docs/DATA_SOURCES.md). The regular static build and local test suite do not call the map provider.
+
+### Liquid Glass Edition
+
+Atmos Earth nabízí vyhledávání meteorologických vrstev a kombinace kompatibilních modelových map, izobar, měst a větru. Dokumentace obsahuje [design](docs/LIQUID_GLASS_DESIGN.md), [přehled vrstev](docs/WEATHER_LAYERS.md), [kombinování](docs/LAYER_COMPOSER.md) a [oceánské produkty](docs/OCEAN_DATA.md).

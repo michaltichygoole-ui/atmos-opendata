@@ -2,7 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Čtrnáctidenní předpověď Open-Meteo a výběr místa na mapě.">
 <meta name="theme-color" content="#111920">
 <title>Atmos Earth · Meteorologická mapa světa</title>
@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="weather.css">
 <link rel="stylesheet" href="earth2.css">
+<link rel="stylesheet" href="liquid-glass.css">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <script defer src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
@@ -42,7 +43,7 @@
       <p id="search-status" role="status"></p>
       <ul id="search-results" aria-label="Nalezená města" data-i18n-aria="results" hidden></ul>
 
-      <details>
+      <details class="location-options">
         <summary data-i18n="coordinates">Zadat souřadnice</summary>
         <form id="coordinates">
           <div class="form-row">
@@ -59,12 +60,33 @@
       </div>
       <p id="action-status" role="status"></p>
       </div>
+    </div>
+    <div class="timeline point-summary" aria-live="polite">
+      <strong id="map-place"></strong>
+      <span id="map-weather"></span>
+      <small>Open-Meteo</small>
+    </div>
+    <div class="atlas-dock">
       <div class="atlas-layers" id="atlas-layers" hidden>
         <div class="atlas-chips" id="atlas-chips" role="group" data-i18n-aria="atlasLayer"></div>
+        <details name="atlas-panel" class="layer-library" id="atlas-library"><summary><span data-i18n="layerLibrary">Vrstvy</span><strong id="atlas-current-layer"></strong></summary>
+        <label><span data-i18n="layerSearch">Najít vrstvu</span><input id="atlas-search" type="search" autocomplete="off"></label>
+        <div id="atlas-search-results" class="layer-results" hidden></div>
         <div class="layer-select"><label><span data-i18n="atlasLayer">Vrstva předpovědi</span><select id="atlas-layer"></select></label>
-          <button type="button" id="atlas-favorite" aria-label="Oblíbená vrstva" data-i18n-aria="layerFavorite" aria-pressed="false">☆</button></div>
-        <details>
+          <button type="button" id="atlas-favorite" aria-label="Oblíbená vrstva" data-i18n-aria="layerFavorite" aria-pressed="false">☆</button></div></details>
+        <details name="atlas-panel" class="atlas-composer" id="atlas-composer">
+          <summary data-i18n="composer">Kombinovat</summary>
+          <label><span data-i18n="composerPreset">Předvolba</span><select id="atlas-preset"></select></label>
+          <label><span data-i18n="composerOverlay">Doplňková vrstva</span><select id="atlas-overlay"></select></label>
+          <label><span data-i18n="composerOpacity">Průhlednost doplňku</span><input id="atlas-overlay-opacity" type="range" min="0" max="60" value="35"></label>
+          <label class="atlas-toggle" id="atlas-isobars-control" hidden><input id="atlas-isobars" type="checkbox"><span data-i18n="atlasIsobars">Izobary po 4 hPa</span></label>
+          <p id="atlas-composer-note" role="status"></p>
+          <button type="button" id="atlas-save-composition" data-i18n="composerSave">Uložit kombinaci</button>
+          <button type="button" id="atlas-reset-composition" data-i18n="composerReset">Obnovit výchozí</button>
+        </details>
+        <details name="atlas-panel">
           <summary data-i18n="atlasSettings">Nastavení mapy</summary>
+          <label><span data-i18n="glassQuality">Efekty rozhraní</span><select id="atlas-glass"><option value="full">Full Glass</option><option value="balanced" selected>Balanced Glass</option><option value="eco">Eco Glass</option></select></label>
           <label><span data-i18n="opacity">Průhlednost vrstvy</span><input id="atlas-opacity" type="range" min="0" max="100" value="65"></label>
           <label id="atlas-satellite-control" hidden><span data-i18n="satelliteOpacity">Průhlednost satelitního doplnění</span><input id="atlas-satellite-opacity" type="range" min="0" max="100" value="65"></label>
           <label class="atlas-toggle"><input id="atlas-coverage" type="checkbox"><span data-i18n="coverageEnvelope">Orientační rozsah radaru</span></label>
@@ -75,12 +97,6 @@
           <label class="atlas-toggle"><input id="atlas-particles" type="checkbox" checked><span data-i18n="particles">Animace větru</span></label>
         </details>
       </div>
-    </div>
-    <div class="timeline point-summary" aria-live="polite">
-      <strong id="map-place"></strong>
-      <span id="map-weather"></span>
-      <small>Open-Meteo</small>
-    </div>
     <div class="timeline atlas-panel" id="atlas-panel" hidden>
       <div class="atlas-timeline">
         <button id="atlas-play" type="button" data-i18n="play">Přehrát</button>
@@ -89,10 +105,12 @@
         <label class="sr-only" for="atlas-speed" data-i18n="frames">Rychlost přehrávání</label>
         <select id="atlas-speed"><option value="2400">0.5×</option><option value="1200" selected>1×</option><option value="600">2×</option></select>
         <output id="atlas-valid" for="atlas-step"></output>
+        <button id="atlas-now" type="button" data-i18n="atlasNow">Teď</button>
         <button id="atlas-utc" type="button" aria-pressed="false">UTC</button>
       </div>
       <div id="atlas-legend" class="atlas-legend" data-i18n-aria="legend"></div>
       <p id="atlas-status" role="status"></p>
+    </div>
     </div>
   </div>
   <aside class="forecast-panel" id="detail" aria-labelledby="place" hidden>

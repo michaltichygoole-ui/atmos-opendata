@@ -163,7 +163,7 @@ if (mapView) {
   }).observe(document.documentElement,{attributeFilter:['data-theme']});
   mapView.on('error',event=>{
     const area = event.sourceId?.replace(/^atlas-/,'');
-    if (['canada','imerg'].includes(area)) document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:area}));
+    if (['canada','imerg','viirs'].includes(area)) document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:area}));
   });
   map = {
     select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
@@ -181,7 +181,7 @@ if (mapView) {
       rasterOpacity = opacity;
       const apply = () => {
         if (revision !== rasterRevision) return;
-        const active = new Set(tiles.filter(tile=>!tile.externalImage).map(tile=>'atlas-'+tile.area));
+        const active = new Set(tiles.filter(tile=>!tile.externalImage).map(tile=>'atlas-'+(tile.sourceKey ?? tile.area)));
         for (const id of sources.keys()) if (!active.has(id)) {
           mapView.removeLayer(id);
           mapView.removeSource(id);
@@ -197,7 +197,7 @@ if (mapView) {
         positionExternal();
         for (const tile of tiles) {
           if (tile.externalImage) continue;
-          const id = 'atlas-' + tile.area;
+          const id = 'atlas-' + (tile.sourceKey ?? tile.area);
           const options = tile.template || tile.area === 'world' ? {
             type:'raster',tiles:[tile.template || tile.url + '?z={z}'],tileSize:tile.template ? 256 : 512,
             maxzoom:tile.maxzoom ?? 0,bounds:tile.template ? tile.bounds : undefined,attribution:tile.attribution,
@@ -211,12 +211,13 @@ if (mapView) {
           if (prior) {
             if (options.type==='raster') prior.setTiles(options.tiles);
             else prior.updateImage({url:options.url,coordinates:options.coordinates});
-            mapView.setPaintProperty(id,'raster-opacity',rasterOpacity * (tile.opacityScale ?? 1));
+            mapView.setPaintProperty(id,'raster-opacity',tile.fixedOpacity ?? rasterOpacity * (tile.opacityScale ?? 1));
           } else {
             mapView.addSource(id,options);
-            mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':120,'raster-opacity':rasterOpacity * (tile.opacityScale ?? 1)}},'base-borders');
+            mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':120,'raster-opacity':tile.fixedOpacity ?? rasterOpacity * (tile.opacityScale ?? 1)}},'base-borders');
           }
-          sources.set(id,tile.opacityScale ?? 1);
+          sources.set(id,tile);
+          mapView.moveLayer(id,'base-borders');
         }
       };
       if (mapView.getLayer('base-borders')) apply();
@@ -226,7 +227,7 @@ if (mapView) {
       rasterOpacity = opacity;
       overlays.style.opacity = opacity;
       for (const id of sources.keys()) {
-        if (mapView.getLayer(id)) mapView.setPaintProperty(id,'raster-opacity',opacity * sources.get(id));
+        if (mapView.getLayer(id)) mapView.setPaintProperty(id,'raster-opacity',sources.get(id).fixedOpacity ?? opacity * (sources.get(id).opacityScale ?? 1));
       }
     },
   };
@@ -260,14 +261,14 @@ if (mapView) {
         const bounds = tile.bounds ? [[tile.bounds[1],tile.bounds[0]],[tile.bounds[3],tile.bounds[2]]] : undefined;
         if (tile.template) {
           const Tile = tile.template.includes('{bbox-epsg-3857}') ? WMSTiles : L.TileLayer;
-          return new Tile(tile.template,{opacity:opacity * (tile.opacityScale ?? 1),maxNativeZoom:tile.maxzoom,maxZoom:19,bounds,atlasOpacityScale:tile.opacityScale,
+          return new Tile(tile.template,{opacity:tile.fixedOpacity ?? opacity * (tile.opacityScale ?? 1),maxNativeZoom:tile.maxzoom,maxZoom:19,bounds,atlasOpacityScale:tile.opacityScale,
             attribution:tile.attribution}).on('tileerror',()=>document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:tile.area}))).addTo(mapView);
         }
         const [west,south,east,north] = tile.bounds;
-        return L.imageOverlay(tile.url,[[south,west],[north,east]],{opacity,interactive:false}).addTo(mapView);
+        return L.imageOverlay(tile.url,[[south,west],[north,east]],{opacity:tile.fixedOpacity ?? opacity * (tile.opacityScale ?? 1),interactive:false,atlasOpacityScale:tile.opacityScale,atlasFixedOpacity:tile.fixedOpacity}).addTo(mapView);
       });
     },
-    setWeatherOpacity(opacity) {weather.forEach(overlay => overlay.setOpacity(opacity * (overlay.options.atlasOpacityScale ?? 1)));},
+    setWeatherOpacity(opacity) {weather.forEach(overlay => overlay.setOpacity(overlay.options.atlasFixedOpacity ?? opacity * (overlay.options.atlasOpacityScale ?? 1)));},
   };
 }
 window.atmosMap = map;

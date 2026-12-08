@@ -38,3 +38,11 @@ The browser test also passed with WebGL disabled: Leaflet loaded, reduced motion
 - A separate Chromium smoke test used real provider responses obtained via verified HTTPS. It opened Czechia at zoom 9, loaded the actual regional PNG quadrants, city labels, OpenFreeMap and CZRAD. It loaded live GeoMet metadata and tiles over New York. Over Sal and the Atlantic, it confirmed IMERG appeared without a radar provider and tested the embedded map bridge. No physical Android device was available.
 - The IFS request returned aligned numeric air temperature, wind speed and direction, and WMO code for Prague, Berlin, London, Paris, New York, Los Angeles, Tokyo, Sydney, Cairo, Cape Town, São Paulo, Reykjavík and Sal. City atlas values are interpolated from the declared model grid, so agreement with single-point forecasts at other coordinates or grid resolution is not required.
 - Before/after screenshots and network measurements cover six viewport sizes. See [UX audit](UX_AUDIT.md). Spatial coverage was checked against provider extents and actual asset requests, rather than a global per-pixel verification. No hardware FPS, heap growth, long-duration battery or physical Pixel 10 benchmarks are claimed.
+
+## Liquid Glass Edition · 8. prosince 2026
+
+- Python: 9 testů, včetně průhlednosti při chybějících tlakových polích, kroků izobar a regionální masky.
+- Node: 19 testů, včetně denních intervalů optické mozaiky a zpětné kompatibility modelových manifestů.
+- Playwright/Chromium: ověření vyhledávání českého názvu bez diakritiky, předvoleb, doplňkových rastrů, uložení a obnovy kombinace, návratu na aktuální snímek a kvality skla. Ověření interakce při rozměrech 412 × 915 a 844 × 390. Živý radar ČHMÚ, GeoMet u New Yorku a IMERG u Salu. Ověřená optická doména NOAA‑20 VIIRS a reálné JPEG dlaždice. Kontrola 14denního detailu a validace rozhraní pro Flutter.
+- Šest velikostí viewportu od 390 × 844 po 1920 × 1080. Mapa vždy pokryla celý viewport. Screenshoty jsou v [auditu](UX_AUDIT.md).
+- Testy v Chromium neověřují fyzický Pixel 10, Safari na iOS, výdrž baterie, 60 FPS ani podmínky mobilního připojení. Čas a část pokrytí pozorování odpovídají provozu jejich dodavatelů.
