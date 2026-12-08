@@ -115,3 +115,5 @@ html.embedded .atlas-layers {top:.6rem}
   .atlas-layers:not(:has(details[open])) {max-height:none}
   .atlas-layers:has(> details[open]) > details:not([open]) {display:none}
 }
+
+#atlas-map-sample:empty {display:none}

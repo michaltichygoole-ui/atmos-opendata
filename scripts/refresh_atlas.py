@@ -13,6 +13,12 @@ import urllib.request
 import numpy as np
 from PIL import Image
 
+if __package__:
+    from . import central_products as products, refresh_marine as marine
+else:
+    import central_products as products
+    import refresh_marine as marine
+
 ROOT = Path(__file__).resolve().parents[1]
 LAYERS = json.loads((ROOT / 'website/pocasi/atlas-config.json').read_text())
 FIELDS = tuple(dict.fromkeys([*(layer['field'] for layer in LAYERS.values()), 'wind_direction_10m', 'weather_code']))
@@ -60,7 +66,7 @@ def query(points, origin, start):
             for key,unit in UNITS.items()
         ):
             raise ValueError('The upstream timeline or units changed')
-    return reference, np.array([[entry['hourly'][key] for key in FIELDS] for entry in data],dtype=np.float32)
+    return reference, np.array([[entry['hourly'][key] for key in FIELDS] for entry in data],dtype=np.float32), len(payload)
 
 
 def transient_error(error):
@@ -71,19 +77,21 @@ def transient_error(error):
     return isinstance(error, (TimeoutError,ConnectionError))
 
 
-def fetch_all(origin):
+def fetch_all(origin, start=None):
     coordinates = list(dict.fromkeys((lat,lon) for lats,lons,_,_ in GRID.values() for lat in lats for lon in lons))
     rows = {}
     reference = None
     next_request = 0.0
-    start = dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    start = start or dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    source_bytes = 0
     for i in range(0,len(coordinates),BATCH):
         batch = coordinates[i:i+BATCH]
         for attempt in range(3):
             time.sleep(max(0,next_request-time.monotonic()))
             next_request = time.monotonic()+BATCH_INTERVAL
             try:
-                stamps, values = query(batch,origin,start)
+                stamps, values, size = query(batch,origin,start)
+                source_bytes += size
                 break
             except OSError as error:
                 if attempt == 2 or not transient_error(error):
@@ -94,7 +102,7 @@ def fetch_all(origin):
         reference = stamps
         rows.update(zip(batch,values))
         print(f'{len(rows)}/{len(coordinates)} forecast locations',flush=True)
-    return reference, rows
+    return reference, rows, source_bytes
 
 
 def mercator(latitude):
@@ -164,7 +172,7 @@ def isobars(values, fade, mask):
     return Image.fromarray(np.dstack((rgb, alpha)).astype(np.uint8))
 
 
-def city_frames(staging,version,rows,indices):
+def city_frames(staging,version,rows,indices,shards):
     cities = json.loads((ROOT/'website/pocasi/data/cities.json').read_text())
     values = []
     for _,_,lat,lon,_ in cities:
@@ -191,13 +199,20 @@ def city_frames(staging,version,rows,indices):
                 v = sum(-w*d*np.cos(t) for w,d,t in active)
                 nearest = int(dy>=.5)*2+int(dx>=.5)
                 codes = corners[nearest][FIELDS.index('weather_code')]
-                sample = [blend('temperature_2m'),np.hypot(u,v),(np.degrees(np.arctan2(-u,-v))+360)%360,codes]
+                sample = [blend('temperature_2m'),np.hypot(u,v),(np.degrees(np.arctan2(-u,-v))+360)%360,codes,blend('wind_gusts_10m')]
                 break
         values.append(sample)
+    cells = []
     for frame,index in enumerate(indices):
         result = [[round(float(field[index])) if np.isfinite(field[index]) else None for field in city]
                   if city is not None else None for city in values]
-        (staging/f'{version}-cities-{frame}.json').write_text(json.dumps(result,separators=(',',':')))
+        (staging/f'{version}-cities-{frame}.json').write_text(json.dumps(
+            [value[:4] if value is not None else None for value in result],separators=(',',':')))
+        if shards:
+            cells = products.city_shards(staging,f'{version}-{frame}',
+                [(*city,value[:4] if value is not None else None) for city,value in zip(cities,result)],
+                [value[4] if value is not None else None for value in result])
+    return cells
 
 
 def prepare_chunks(directory, manifest):
@@ -215,7 +230,7 @@ def prepare_chunks(directory, manifest):
     manifest['regionalChunks'] = True
 
 
-def snapshots(stamps, rows, out):
+def snapshots(stamps, rows, out, *, ocean=None, central=False):
     created = dt.datetime.now(dt.timezone.utc)
     stamp = lambda unix: dt.datetime.fromtimestamp(unix,dt.timezone.utc).isoformat()
     # Values for precipitation represent totals over the three hours ending at each valid time.
@@ -243,6 +258,8 @@ def snapshots(stamps, rows, out):
                     values = field[:,:,index-2:index+1].sum(axis=-1) if layer.get('aggregate') == 'total' else field[:,:,index]
                     if not np.any(np.isfinite(values)):
                         raise ValueError(f'No valid values for {area}/{id}/{frame}')
+                    if central and id in {'temperature','wind','rain'}:
+                        (scratch/f'{version}-{area}-{id}-values-{frame}.bin').write_bytes(products.quantize(values,10))
                     surface = interpolate(values,bounds,size,lats,lons)
                     png = paint(surface,layer,fade)
                     if id == 'pressure':
@@ -261,8 +278,16 @@ def snapshots(stamps, rows, out):
                 uv = np.stack((-speed*np.sin(direction),-speed*np.cos(direction)),axis=-1).reshape(-1,2)
                 vectors = [[round(float(u),1),round(float(v),1)] if np.isfinite(u) and np.isfinite(v) else None for u,v in uv]
                 (scratch/f'{version}-{area}-vectors-{frame}.json').write_text(json.dumps(vectors,separators=(',',':')))
-        city_frames(scratch,version,rows,indices)
+                if central:
+                    (scratch/f'{version}-{area}-vectors-{frame}.bin').write_bytes(products.vector_bytes(uv))
+        cells = city_frames(scratch,version,rows,indices,central)
         prepare_chunks(scratch,manifest)
+        if central:
+            if ocean is not None:
+                manifest['marine'] = render_marine(scratch,version,indices,ocean)
+            products.encode_webp(scratch)
+            manifest.update(rasterFormat='webp', vectorFormat='int16le',
+                cityCells=cells,numericLayers=['temperature','wind','rain'])
         # Publish immutable assets before the pointer to this set.
         for file in scratch.iterdir():
             file.replace(out/file.name)
@@ -270,6 +295,28 @@ def snapshots(stamps, rows, out):
         pointer.write_text(json.dumps(manifest,separators=(',',':')))
         pointer.replace(out/'manifest.json')
     print(f'{len(manifest["times"])} frames × {len(LAYERS)} layers × {len(GRID)} areas',flush=True)
+
+
+def render_marine(staging,version,indices,raw):
+    lats,lons,bounds,size = GRID['world']
+    mask = marine.ocean_mask(size,bounds)
+    fields = list(marine.FIELDS)
+    for frame,index in enumerate(indices):
+        for id,layer in marine.LAYERS.items():
+            values = raw[:,:,fields.index(layer['field']),index]
+            surface = interpolate(values,bounds,size,lats,lons)
+            surface = np.where(mask,surface,np.nan)
+            if np.isfinite(surface).sum() < mask.size * .15:
+                raise ValueError(f'Insufficient marine coverage for {id}/{frame}')
+            # The public marine numerical cells are also masked by the provider's missing values.
+            (staging/f'{version}-world-{id}-values-{frame}.bin').write_bytes(products.quantize(values,10))
+            paint(surface,layer,230).save(staging/f'{version}-world-{id}-{frame}.png',compress_level=4)
+        speed = raw[:,:,fields.index('ocean_current_velocity'),index]/3.6
+        angle = np.radians(raw[:,:,fields.index('ocean_current_direction'),index])
+        uv = np.stack((speed*np.sin(angle),speed*np.cos(angle)),axis=-1).reshape(-1,2)
+        (staging/f'{version}-world-current-vectors-{frame}.bin').write_bytes(products.vector_bytes(uv))
+    return {'model':'Open-Meteo Marine','layers':list(marine.LAYERS),
+            'bounds':bounds,'spacing':10,'vectorLayer':'current-speed'}
 
 
 def main():
@@ -284,7 +331,7 @@ def main():
         stamps = saved['times'].tolist()
         rows = dict(zip(map(tuple,saved['points'].tolist()),saved['values']))
     else:
-        stamps,rows = fetch_all(args.origin)
+        stamps,rows,_ = fetch_all(args.origin)
         if args.saved_points:
             np.savez_compressed(args.saved_points,times=stamps,points=list(rows),values=list(rows.values()))
     snapshots(stamps,rows,args.out)

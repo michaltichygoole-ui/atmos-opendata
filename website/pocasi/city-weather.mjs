@@ -31,6 +31,21 @@ export function localNight(lat,lon,milliseconds) {
     Math.cos((hour-12)*15*rad) < -.0145;
 }
 
+export function visibleCells(bounds, zoom, cells) {
+  if (zoom+.4 < 5) return cells.includes('world') ? ['world'] : [];
+  const [west,south,east,north]=bounds;
+  const start = Math.floor((west+180)/30);
+  const end = Math.min(start+11,Math.floor((east+180)/30));
+  const result = [];
+  for (let lat=Math.max(0,Math.floor((south+90)/30));lat<=Math.min(5,Math.floor((north+90)/30));lat++) {
+    for (let lon=start;lon<=end;lon++) {
+      const id = lat+'-'+((lon%12+12)%12);
+      if (cells.includes(id)) result.push(id);
+    }
+  }
+  return result;
+}
+
 function apply() {
   pending = undefined;
   if (!map || !toggle.checked || !data || !frame) {layer.replaceChildren();labels.clear();return;}
@@ -39,8 +54,8 @@ function apply() {
   const width = layer.clientWidth,height = layer.clientHeight;
   const boxes = [];
   const visible = new Set();
-  for (const [i,[name,local,lat,lon,minZoom]] of cities.entries()) {
-    if (zoom+.4 < minZoom || !data[i] || lat<bounds[1] || lat>bounds[3]) continue;
+  for (const [i,name,local,lat,lon,minZoom,values] of data) {
+    if (zoom+.4 < minZoom || !values || lat<bounds[1] || lat>bounds[3]) continue;
     const wrapped = lon+360*Math.round(((bounds[0]+bounds[2])/2-lon)/360);
     if (wrapped<bounds[0] || wrapped>bounds[2]) continue;
     const point = map.project(lat,wrapped);
@@ -48,7 +63,7 @@ function apply() {
     if (boxes.some(box=>Math.abs(box.x-point.x)<136 && Math.abs(box.y-point.y)<37)) continue;
     boxes.push(point);
     visible.add(i);
-    const [temperature,wind,direction,code] = data[i];
+    const [temperature,wind,direction,code,gust] = values;
     const title = language==='cs' && local ? local : name;
     let button = labels.get(i);
     if (!button) {
@@ -74,7 +89,8 @@ function apply() {
         ...(toward===null ? [] : [arrows[toward],formatMeasure(wind,'wind',locale)])].filter(Boolean).join(' ');
       button.replaceChildren(document.createTextNode(title),reading);
       button.title = [title,condition ? t(condition) : '',toward===null ? '' :
-        t('windFrom')+' '+compass[from]+' → '+compass[toward],frame.model,clock.format(Date.parse(frame.time))].filter(Boolean).join(' · ');
+        t('windFrom')+' '+compass[from]+' → '+compass[toward],
+        Number.isFinite(gust) ? t('windGustReading')+' '+formatMeasure(gust,'wind',locale) : '',frame.model,clock.format(Date.parse(frame.time))].filter(Boolean).join(' · ');
       button.dataset.frame=key;
     }
     button.style.left=point.x+'px';
@@ -85,30 +101,50 @@ function apply() {
 }
 function schedule() {if (!pending) pending=requestAnimationFrame(apply);}
 
+let selectionKey;
 async function load(detail) {
   selectedFrame=detail;
+  const local = map && Array.isArray(detail?.cells) ? visibleCells(map.bounds(),map.zoom(),detail.cells) : null;
+  const key = detail?.url + '|' + (local?.join(',') ?? 'legacy');
+  if (selectionKey===key && toggle.checked) return;
+  selectionKey=toggle.checked ? key : null;
   request?.abort();
   const latest = ++generation;
   if (!toggle.checked || !detail?.url) {frame=null;data=null;schedule();return;}
+  const controller = new AbortController();
+  request=controller;
+  async function cached(url) {
+    if (!frames.has(url)) {
+      const values = await getJSON(url,controller.signal);
+      if (!Array.isArray(values)) throw new Error('Invalid city frame');
+      frames.set(url,values);
+      if (frames.size>18) frames.delete(frames.keys().next().value);
+    }
+    return frames.get(url);
+  }
   try {
-    const controller = new AbortController();
-    request=controller;
-    cities ??= await getJSON(new URL('cities.json',root),controller.signal);
-    if (generation!==latest) return;
-    if (!frames.has(detail.url)) {
-      const result = await getJSON(detail.url,controller.signal);
-      if (!Array.isArray(result) || result.length!==cities.length) throw new Error('Invalid city frame');
-      frames.set(detail.url,result);
-      if (frames.size>3) frames.delete(frames.keys().next().value);
+    let values;
+    if (local) {
+      const results = await Promise.allSettled(local.map(cell=>cached(detail.prefix+cell+'.json')));
+      const loaded = results.filter(result=>result.status==='fulfilled');
+      if (local.length && !loaded.length) throw new Error('Missing visible city cells');
+      values=loaded.flatMap(result=>result.value).sort((a,b)=>a[0]-b[0]);
+    } else {
+      cities ??= await getJSON(new URL('cities.json',root),controller.signal);
+      if (generation!==latest) return;
+      const result = await cached(detail.url);
+      if (result.length!==cities.length) throw new Error('Invalid city frame length');
+      values=cities.map((city,i)=>[i,...city,result[i]]);
     }
     if (generation!==latest) return;
     frame=detail;
-    data=frames.get(detail.url);
-  } catch {if (generation===latest) {frame=null;data=null;}}
+    data=values;
+  } catch {if (generation===latest) {selectionKey=null;frame=null;data=null;}}
   schedule();
 }
 
 document.addEventListener('atmos:atlas-frame',event=>load(event.detail));
 document.addEventListener('atmos:units',()=>{unitRevision++;schedule();});
 toggle.addEventListener('change',()=>{writeStorage('atmos-city-weather',toggle.checked);load(selectedFrame);});
-map?.on('move resize moveend',schedule);
+map?.on('move resize',schedule);
+map?.on('moveend resize',()=>{if (selectedFrame?.cells) load(selectedFrame);});

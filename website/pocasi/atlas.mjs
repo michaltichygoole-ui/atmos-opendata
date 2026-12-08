@@ -1,4 +1,4 @@
-import {areasAtZoom,firstFrame,regionalTiles,validateAtlas} from './atlas-data.mjs';
+import {areasAtZoom,binaryGrid,firstFrame,nearestValue,regionalTiles,validateAtlas} from './atlas-data.mjs';
 import {layerLibrary} from './layer-library.mjs';
 import {windAnimation} from './atlas-wind.mjs';
 import {getJSON} from './forecast.mjs';
@@ -62,7 +62,8 @@ const quality = () => performance.value === 'balanced' &&
   (navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType) || navigator.deviceMemory <= 2)
   ? 'eco' : performance.value;
 const flowSettings = () => ({quality:quality(),speed:Number($('flow-speed').value)/100,trail:Number($('trail').value)/100});
-const selectedAreas = () => areasAtZoom(map.zoom() + (quality()==='eco' ? -1.5 : quality()==='ultra' ? .6 : 0),map.bounds(),manifest.regions);
+const isMarine = id => manifest?.marine?.layers.includes(id) ?? false;
+const selectedAreas = () => isMarine(layer.value) ? ['world'] : areasAtZoom(map.zoom() + (quality()==='eco' ? -1.5 : quality()==='ultra' ? .6 : 0),map.bounds(),manifest.regions);
 const frameCount = () => observedLayers.has(layer.value) ? observed.length : manifest?.times.length ?? 0;
 const wind = map ? windAnimation(document.getElementById('wind-flow'),map) : () => {};
 
@@ -94,12 +95,12 @@ function legend(id, overlay, isobars) {
   }
 }
 
-function describe(data,selected) {
+function describe(data,selected,id=layer.value) {
   const age = Date.now()-Date.parse(data.created);
   const old = age > 12*3600000 || Date.parse(data.times[selected]) < Date.now();
-  return [data.model, t(old ? 'atlasPast' : 'atlasPrediction'),
+  return [isMarine(id) ? data.marine.model : data.model, t(old ? 'atlasPast' : 'atlasPrediction'),
     t('atlasSnapshot') + ' ' + timestamp(new Date(data.created)),
-    '10° · ' + t('atlasEurope') + ' 1° · ' + t('atlasCzechia') + ' 0.25°'].join(' · ');
+    isMarine(id) ? '10° · '+t('marineOffshore') : '10° · ' + t('atlasEurope') + ' 1° · ' + t('atlasCzechia') + ' 0.25°'].join(' · ');
 }
 
 function asset(area, id, index, ext) {
@@ -112,10 +113,11 @@ function forecastTiles(id,index,areas=selectedAreas()) {
   return areas.flatMap((area,i)=>{
     const field = i < areas.length-1 && (id==='isobars' || Object.hasOwn(config[id],'threshold')) ? id + '-masked' : id;
     const {bounds} = manifest.regions[area];
-    const url = asset(area,field,index,'png');
+    const ext = manifest.rasterFormat==='webp' ? 'webp' : 'png';
+    const url = asset(area,field,index,ext);
     const chunks = manifest.regionalChunks && area!=='world' && map.zoom()>=7 ? regionalTiles(bounds,view) : [];
     if (!chunks.length || chunks.length===4) return [{area,bounds,url}];
-    return chunks.map(({bounds,index})=>({area:area+'-q'+index,bounds,url:url.replace('.png','-q'+index+'.png')}));
+    return chunks.map(({bounds,index})=>({area:area+'-q'+index,bounds,url:url.replace('.'+ext,'-q'+index+'.'+ext)}));
   });
 }
 
@@ -200,8 +202,9 @@ function syncControls(id) {
   $('favorite').disabled = id==='none';
   $('favorite').setAttribute('aria-pressed',String(layerFavorites.has(id)));
   $('favorite').textContent=layerFavorites.has(id) ? '★' : '☆';
-  particles.disabled = id === 'none' || observedLayers.has(id) || motion.matches;
-  $('isobars').disabled = id==='none' || observedLayers.has(id);
+  particles.nextElementSibling.textContent=t(isMarine(id) ? 'currentsAnimation' : 'particles');
+  particles.disabled = id === 'none' || observedLayers.has(id) || (isMarine(id) && id!==manifest.marine.vectorLayer) || motion.matches;
+  $('isobars').disabled = id==='none' || observedLayers.has(id) || isMarine(id);
   $('now').disabled = id==='none';
   for (const button of $('chips').children) button.setAttribute('aria-pressed',String(button.value === id));
 }
@@ -209,12 +212,14 @@ function syncControls(id) {
 async function render(index = currentIndex) {
   if (!map || !config) return;
   atlasRequest?.abort();
+  sampleRequest?.abort();
   const controller = new AbortController();
   atlasRequest = controller;
   const {signal} = controller;
   currentIndex = index;
   step.value = index;
   const id = layer.value;
+  document.getElementById('atlas-map-sample').textContent='';
   syncControls(id);
   const overlay = library.sync(id);
   if (!observedLayers.has(id)) document.getElementById('radar-coverage').replaceChildren();
@@ -252,7 +257,7 @@ async function render(index = currentIndex) {
   $('play').disabled = $('step').disabled = $('speed').disabled = false;
   const areas = selectedAreas();
   const tiles = forecastTiles(id,index,areas);
-  const showIsobars = manifest.isobars === true && $('isobars').checked;
+  const showIsobars = !isMarine(id) && manifest.isobars === true && $('isobars').checked;
   const extras = [
     ...(overlay ? [{...overlay,key:'overlay'}] : []),
     ...(showIsobars ? [{id:'isobars',opacity:.8,key:'isobars'}] : []),
@@ -272,21 +277,30 @@ async function render(index = currentIndex) {
     displayed = {id,index,overlay:overlay && supplements[0].status==='fulfilled' ? overlay.id : undefined,
       isobars:showIsobars && supplements.at(-1).status==='fulfilled'};
     library.sync(id,overlayMissing);
-    document.dispatchEvent(new CustomEvent('atmos:map-time',{detail:manifest.times[index]}));
+    document.dispatchEvent(new CustomEvent('atmos:map-time',{detail:isMarine(id) ? null : manifest.times[index]}));
     $('legend').classList.remove('atlas-provenance');
     legend(id,displayed.overlay,displayed.isobars);
     $('valid').textContent = timestamp(new Date(manifest.times[index]));
     step.setAttribute('aria-valuetext',$('valid').textContent);
     $('status').textContent = describe(manifest,index);
-    if (manifest.cityWeather) document.dispatchEvent(new CustomEvent('atmos:atlas-frame',{detail:{
-      url:new URL(manifest.version+'-cities-'+index+'.json',base).href, time:manifest.times[index],model:manifest.model,quality:quality(),
-    }}));
-    if (particles.checked && !motion.matches) {
-      // Global data are sufficient for animation if the finer grid is unavailable.
-      const responses = await Promise.allSettled(areas.map(area => getJSON(asset(area,'vectors',index,'json'),signal)));
+    document.dispatchEvent(new CustomEvent('atmos:atlas-frame',{detail:manifest.cityWeather && !isMarine(id) ? {
+      url:new URL(manifest.version+'-cities-'+index+'.json',base).href,
+      prefix:new URL(manifest.version+'-'+index+'-city-',base).href,
+      cells:manifest.cityCells,time:manifest.times[index],model:manifest.model,quality:quality(),
+    } : null}));
+    updateSample();
+    if (particles.checked && !particles.disabled) {
+      const current = isMarine(id);
+      const responses = await Promise.allSettled(areas.map(area=>{
+        const grid=manifest.regions[area];
+        if (manifest.vectorFormat==='int16le') {
+          return getGrid(asset(area,current ? 'current-vectors' : 'vectors',index,'bin'),grid.width*grid.height*2,signal);
+        }
+        return getJSON(asset(area,'vectors',index,'json'),signal);
+      }));
       if (signal.aborted) return;
       const vectors = Object.fromEntries(areas.map((area,i) => [area,responses[i].value]).filter(([area,data]) =>
-        Array.isArray(data) && data.length === manifest.regions[area].width*manifest.regions[area].height));
+        data?.length === manifest.regions[area].width*manifest.regions[area].height*(data instanceof Int16Array ? 2 : 1)));
       wind(manifest.regions,vectors,flowSettings());
     } else wind();
   } catch {
@@ -302,6 +316,42 @@ async function render(index = currentIndex) {
     }
   }
 }
+
+async function getGrid(url, length, signal) {
+  const response = await fetch(url,{signal});
+  if (!response.ok) throw new Error('Grid unavailable');
+  return binaryGrid(await response.arrayBuffer(),length);
+}
+
+let point = window.atmosInitialPlace, sampleRequest;
+async function updateSample() {
+  sampleRequest?.abort();
+  const result = document.getElementById('atlas-map-sample');
+  result.textContent='';
+  const id = displayed?.id;
+  if (!point || document.getElementById('detail').hidden || displayed?.observation ||
+      !id || !(isMarine(id) || manifest?.numericLayers?.includes(id))) return;
+  const controller = new AbortController();
+  sampleRequest = controller;
+  for (const area of [...selectedAreas()].reverse()) {
+    const grid=manifest.regions[area];
+    const {latitude,longitude}=point;
+    const [west,south,east,north]=grid.bounds;
+    if (latitude<south || latitude>north || (area!=='world' && (longitude<west || longitude>east))) continue;
+    try {
+      const values = await getGrid(asset(area,id+'-values',displayed.index,'bin'),grid.width*grid.height,controller.signal);
+      if (controller.signal.aborted) return;
+      const value = nearestValue(grid,values,latitude,longitude,area==='world');
+      if (value===null) continue;
+      result.textContent=t('atlasGridValue')+' · '+t('atlas_'+id)+' '+formatStop(value,config[id])+
+        ' · '+grid.spacing+'° · '+timestamp(new Date(manifest.times[displayed.index]));
+      return;
+    } catch {if (controller.signal.aborted) return;}
+  }
+}
+document.addEventListener('atmos:place',event=>{point=event.detail;updateSample();});
+document.addEventListener('atmos:open-detail',()=>requestAnimationFrame(updateSample));
+document.querySelector('.open-forecast')?.addEventListener('click',()=>requestAnimationFrame(updateSample));
 
 function pause() {
   playback = false;
@@ -392,17 +442,39 @@ async function init() {
   if (!map) return;
   try {
     const controller = new AbortController();
+    async function atlasManifest() {
+      const directory = new URL('../api/v2/',location.href);
+      try {
+        const index = await getJSON(new URL('manifest.json',directory),controller.signal);
+        const remote = new URL(index.atlas,directory);
+        if (index.schemaVersion!==2 || remote.href!==new URL('manifest.json',base).href ||
+            !/^\d{8}T\d{6}Z$/.test(index.generation)) throw new Error('Invalid central catalogue');
+        const result = await getJSON(remote,controller.signal);
+        if (result.version!==index.generation) throw new Error('Mismatched central generation');
+        return result;
+      } catch {
+        return getJSON(new URL('manifest.json',base),controller.signal);
+      }
+    }
     const [colors,data] = await Promise.allSettled([
-      getJSON(new URL('./atlas-config.json',location.href),controller.signal),
-      getJSON(new URL('manifest.json',base),controller.signal),
+      getJSON(new URL('./atlas-config.json',location.href),controller.signal),atlasManifest(),
     ]);
     config = colors.value || {};
     if (data.status==='fulfilled') {
-      try {manifest = validateAtlas(data.value,config);} catch {}
+      try {
+        manifest = validateAtlas(data.value,config);
+        if (manifest.marine) {
+          const palette = await getJSON(new URL('marine-config.json',location.href),controller.signal).catch(()=>({}));
+          const layers = Array.isArray(manifest.marine.layers) ?
+            manifest.marine.layers.filter(id=>/^[a-z-]+$/.test(id) && Object.hasOwn(palette,id)) : [];
+          manifest.marine = {...manifest.marine,layers};
+          Object.assign(config,palette);
+        }
+      } catch {}
     }
-    const forecastLayers = manifest?.layers ?? [];
+    const forecastLayers = [...(manifest?.layers ?? []),...(manifest?.marine?.layers ?? [])];
     $('isobars-control').hidden = manifest?.isobars !== true;
-    library = layerLibrary(forecastLayers,observedLayers,query.has('layer') || query.get('embed')==='true');
+    library = layerLibrary(forecastLayers,observedLayers,query.has('layer') || query.get('embed')==='true',isMarine);
     quickLayers();
     const requested = query.get('layer');
     layer.value = forecastLayers.includes(requested) || observedLayers.has(requested) || requested === 'none' ? requested :

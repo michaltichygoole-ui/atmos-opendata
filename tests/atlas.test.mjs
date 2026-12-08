@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateAtlas,firstFrame,areasAtZoom,regionalTiles,windAt} from '../website/pocasi/atlas-data.mjs';
+import {validateAtlas,firstFrame,areasAtZoom,binaryGrid,nearestValue,regionalTiles,windAt} from '../website/pocasi/atlas-data.mjs';
 
 const world = {bounds:[-180,-85,180,85],spacing:90,width:4,height:2,lats:[45,-45],lons:[-180,90]};
 const europe = {bounds:[0,40,1,41],spacing:1,width:2,height:2,lats:[41,40],lons:[0,1]};
@@ -32,4 +32,18 @@ test('regional chunks include only visible quadrants with a Web Mercator split',
   assert.deepEqual(northWest.map(tile=>tile.index),[0]);
   assert.ok(northWest[0].bounds[1]>50);
   assert.equal(regionalTiles([10,40,20,60],[9,39,21,61]).length,4);
+});
+
+test('little-endian grids preserve negative values, antimeridian and missing cells',()=>{
+  const buffer = new ArrayBuffer(16);
+  const bytes = new DataView(buffer);
+  [10,20,-90,-32768,10,20,-90,-32768].forEach((value,i)=>bytes.setInt16(i*2,value,true));
+  const values = binaryGrid(buffer,8);
+  assert.throws(()=>binaryGrid(buffer,4));
+  assert.equal(nearestValue(world,values,45,0,true),-9);
+  assert.equal(nearestValue(world,values,45,179,true),1);
+  assert.equal(nearestValue(world,values,45,90,true),null);
+  assert.deepEqual(windAt(europe,values,40.5,.5,false),null);
+  const uniform = Int16Array.from([20,-10,20,-10,20,-10,20,-10]);
+  assert.deepEqual(windAt(europe,uniform,40.5,.5,false),[2,-1]);
 });

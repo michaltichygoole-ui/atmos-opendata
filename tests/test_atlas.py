@@ -6,6 +6,8 @@ from urllib.error import HTTPError, URLError
 ATLAS_DEPS = all(importlib.util.find_spec(name) for name in ('numpy','PIL'))
 if ATLAS_DEPS:
     import numpy as np
+    from scripts.central_products import city_cell, quantize, vector_bytes
+    from scripts.refresh_marine import ocean_mask
     from scripts.refresh_atlas import finer_grid_mask, interpolate, isobars, paint, transient_error
 
 
@@ -33,6 +35,22 @@ class AtlasRenderingTests(unittest.TestCase):
         field = np.array([[999.,1000.,1003.,1004.,np.nan]])
         alpha = np.asarray(isobars(field,220,np.array([[1.,1.,1.,.5,1.]])))[0,:,3]
         self.assertEqual(alpha.tolist(),[0,220,0,110,0])
+
+    def test_binary_fields_and_city_cells(self):
+        self.assertEqual(list(np.frombuffer(quantize(np.array([-2.14,np.nan,0,9.3]),10),dtype='<i2')),
+                         [-21,-32768,0,93])
+        self.assertEqual(list(np.frombuffer(vector_bytes(np.array([[np.nan,1],[2,3]])),dtype='<i2')),
+                         [-32768,-32768,20,30])
+        with self.assertRaises(ValueError):
+            quantize(np.array([4000]),10)
+        self.assertEqual(city_cell(50,14),'4-6')
+        self.assertEqual(city_cell(0,180),city_cell(0,-180))
+
+    def test_marine_mask_excludes_continental_land(self):
+        mask = ocean_mask((360,180),[-180,-85,180,85])
+        self.assertTrue(mask[90,140])   # equatorial Atlantic
+        self.assertFalse(mask[90,200])  # equatorial Africa
+        self.assertTrue(mask[90,30])    # equatorial Pacific
 
     def test_only_transient_network_and_gateway_failures_are_retried(self):
         self.assertTrue(transient_error(URLError(TimeoutError())))

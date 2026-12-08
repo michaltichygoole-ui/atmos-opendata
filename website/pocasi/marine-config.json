@@ -1,0 +1,7 @@
+{
+  "sea-temperature":{"field":"sea_surface_temperature","unit":"°C","kind":"temperature","stops":[[-2,"#6261b6"],[0,"#455fca"],[8,"#43a4db"],[16,"#46c9a6"],[24,"#e2cb64"],[30,"#e58156"],[36,"#bd4a71"]]},
+  "wave-height":{"field":"wave_height","unit":"m","stops":[[0,"#233f64"],[0.5,"#437fb4"],[1.5,"#4cbcad"],[3,"#a4cd77"],[5,"#eec563"],[8,"#e47b5d"],[12,"#c14eb3"]]},
+  "wave-period":{"field":"wave_period","unit":"s","stops":[[0,"#293b6d"],[4,"#427dbb"],[8,"#53c7b1"],[12,"#b7d474"],[16,"#eabb67"],[22,"#cc6ba1"]]},
+  "swell-height":{"field":"swell_wave_height","unit":"m","stops":[[0,"#233f64"],[0.5,"#437fb4"],[1.5,"#4cbcad"],[3,"#a4cd77"],[5,"#eec563"],[8,"#e47b5d"],[12,"#c14eb3"]]},
+  "current-speed":{"field":"ocean_current_velocity","unit":"km/h","kind":"wind","stops":[[0,"#293b6d"],[0.5,"#427dbb"],[1,"#53c7b1"],[2,"#b7d474"],[3,"#eabb67"],[5,"#cc6ba1"]]}
+}

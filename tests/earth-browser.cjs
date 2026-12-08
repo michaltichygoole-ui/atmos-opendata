@@ -41,12 +41,14 @@ async function interceptObserved(page) {
     : route.fulfill({body:overlay,contentType:'image/png'}));
 }
 
-async function interceptAtlas(page) {
+async function interceptAtlas(page,central=false) {
   const now = Date.now();
   if (process.env.ATMOS_LIVE_ATLAS === '1') return;
   await page.route('**/data/atlas/**',route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('manifest.json')) return route.fulfill({json:{
+      ...(central ? {marine:{model:'Open-Meteo Marine',layers:['sea-temperature','wave-height']},
+        vectorFormat:'int16le',numericLayers:['temperature'],cityCells:['world','4-6']} : {}),
       version:'20261208T080000Z',created:new Date().toISOString(),model:'ECMWF IFS 0.25° · Open-Meteo',
       layers:['wind','temperature','rain','cloud','pressure'],cityWeather:true,isobars:true,
       times:Array.from({length:9},(_,i)=>new Date(now - now%10800000 + i*10800000).toISOString()),
@@ -56,6 +58,14 @@ async function interceptAtlas(page) {
         czechia:{bounds:[11.5,48.5,19.5,51.5],width:33,height:13,spacing:.25,lons:[11.5,19.5],lats:[51.5,48.5]},
       },
     }});
+    if (path.endsWith('-city-4-6.json')) return route.fulfill({json:[[0,'Prague','Praha',50,14,1,[5,14,270,3,18]]]});
+    if (path.endsWith('.bin')) {
+      const length = path.includes('czechia') ? 33*13 : path.includes('europe') ? 33*19 : 12;
+      const isVector = path.includes('-vectors-');
+      const body = Buffer.alloc(length*(isVector ? 4 : 2));
+      for (let i=0;i<body.length;i+=2) body.writeInt16LE(60,i);
+      return route.fulfill({body,contentType:'application/octet-stream'});
+    }
     if (path.includes('-cities-')) return route.fulfill({json:cities.map(city=>city[0]==='Prague' ? [5,14,270,3] : null)});
     if (path.endsWith('.png')) return route.fulfill({body:overlay,contentType:'image/png'});
     const length = path.includes('czechia') ? 33*13 : path.includes('europe') ? 33*19 : 12;
@@ -202,6 +212,27 @@ async function intercept(page) {
       assert.deepEqual(obsolete,[]);
       await page.close();
       console.log(width+'px: weather rasters, timeline, animated wind, 14 days, units, favorites, product success and no data, forecast offline');
+    }
+    if (process.env.ATMOS_LIVE_ATLAS !== '1') {
+      const page = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ'});
+      await intercept(page);
+      await interceptAtlas(page,true);
+      await page.route('**/api/v2/manifest.json',route=>route.fulfill({json:{
+        schemaVersion:2,generation:'20261208T080000Z',atlas:'../../pocasi/data/atlas/manifest.json',
+      }}));
+      await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
+      await page.goto(url+'&zoom=6&layer=temperature');
+      await page.locator('#city-weather button').getByText(/Praha/).waitFor();
+      assert.match(await page.locator('#city-weather button').getAttribute('title'),/náraz.*18/);
+      await page.locator('.open-forecast').click();
+      await page.locator('#atlas-map-sample').getByText(/Hodnota v buňce mapy.*6/).waitFor();
+      await page.locator('#close-forecast').click();
+      await page.locator('#atlas-library > summary').click();
+      await page.locator('#atlas-layer').selectOption('wave-height');
+      await page.locator('#atlas-status').getByText(/Open-Meteo Marine/).waitFor();
+      assert.equal(await page.locator('#city-weather button').count(),0);
+      await page.close();
+      console.log('Central catalogue, binary point values, regional cities and marine map passed');
     }
   } finally {await browser.close();}
   const fallback = await chromium.launch({...settings,args:['--no-sandbox','--disable-webgl']});
