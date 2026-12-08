@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -62,6 +63,14 @@ def query(points, origin, start):
     return reference, np.array([[entry['hourly'][key] for key in FIELDS] for entry in data],dtype=np.float32)
 
 
+def transient_error(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in (502,503,504)
+    if isinstance(error, urllib.error.URLError):
+        return isinstance(error.reason, (TimeoutError,ConnectionError))
+    return isinstance(error, (TimeoutError,ConnectionError))
+
+
 def fetch_all(origin):
     coordinates = list(dict.fromkeys((lat,lon) for lats,lons,_,_ in GRID.values() for lat in lats for lon in lons))
     rows = {}
@@ -69,10 +78,17 @@ def fetch_all(origin):
     next_request = 0.0
     start = dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
     for i in range(0,len(coordinates),BATCH):
-        time.sleep(max(0,next_request-time.monotonic()))
         batch = coordinates[i:i+BATCH]
-        next_request = time.monotonic()+BATCH_INTERVAL
-        stamps, values = query(batch,origin,start)
+        for attempt in range(3):
+            time.sleep(max(0,next_request-time.monotonic()))
+            next_request = time.monotonic()+BATCH_INTERVAL
+            try:
+                stamps, values = query(batch,origin,start)
+                break
+            except OSError as error:
+                if attempt == 2 or not transient_error(error):
+                    raise
+                print(f'Transient upstream timeout or connection error at location {i+1}; retry {attempt+1}/2.',flush=True)
         if reference is not None and stamps != reference:
             raise ValueError('Forecast hour changed during collection')
         reference = stamps
