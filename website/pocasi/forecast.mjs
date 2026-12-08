@@ -6,7 +6,7 @@ export const providers = {
   openMeteo:{name:'Open-Meteo', url:'https://api.open-meteo.com/v1/forecast', days:14, coverage:'global'},
   ecmwf:{name:'ECMWF IFS · Open-Meteo', model:'ecmwf_ifs025', days:14, coverage:'global'},
   icon:{name:'DWD ICON · Open-Meteo', model:'icon_global', days:7, coverage:'global'},
-  nws:{name:'NOAA / NWS', url:'https://api.weather.gov/points/', days:7, coverage:'US'},
+  gfs:{name:'GFS · Open-Meteo', model:'gfs_global', days:14, coverage:'global'},
 };
 export function forecastURL(latitude, longitude, model) {
   const url = new URL(providers.openMeteo.url);
@@ -54,63 +54,16 @@ export function normalizeForecast(data) {
   if (!days.length || !hours.some(hour => Number.isFinite(hour.temperature_2m))) throw new Error('Empty forecast');
   return {current, hours, days, zone, elevation:data.elevation, source:'openMeteo'};
 }
-export function automaticProviders({latitude, longitude, countryCode}) {
-  const us = countryCode?.toLowerCase() === 'us' ||
-    (latitude >= 24 && latitude <= 50 && longitude >= -125 && longitude <= -66) ||
-    (latitude >= 18 && latitude <= 23 && longitude >= -161 && longitude <= -154) ||
-    (latitude >= 51 && latitude <= 72 && longitude >= -180 && longitude <= -129);
-  return us ? ['openMeteo','nws'] : ['openMeteo'];
-}
 export async function loadForecast(place, preference, signal, request = getJSON) {
-  const order = automaticProviders(place);
-  if (preference !== 'auto' && Object.hasOwn(providers, preference)) {
-    order.splice(0, order.length, preference, ...order.filter(id => id !== preference));
-  }
-  for (const id of order) {
+  const preferred = Object.hasOwn(providers, preference) ? preference : 'openMeteo';
+  for (const id of new Set([preferred,'openMeteo'])) {
     try {
-      if (id === 'nws') return await loadNws(place, signal, request);
       const forecast = normalizeForecast(await request(forecastURL(place.latitude, place.longitude,providers[id].model),signal));
       return {...forecast,source:id};
     } catch (error) {
-      if (signal?.aborted || id === order.at(-1)) throw error;
+      if (signal?.aborted || id === 'openMeteo') throw error;
     }
   }
-}
-
-async function loadNws(place, signal, request) {
-  const root = providers.nws.url + place.latitude.toFixed(4) + ',' + place.longitude.toFixed(4);
-  const {properties} = await request(root, signal);
-  const endpoint = new URL(properties.forecastHourly);
-  if (endpoint.origin !== 'https://api.weather.gov') throw new Error('Invalid NWS endpoint');
-  const data = (await request(endpoint, signal)).properties;
-  const zone = properties.timeZone;
-  if (!zone) throw new Error('Missing NWS timezone');
-  const dayKey = new Intl.DateTimeFormat('sv-SE', {timeZone:zone, year:'numeric', month:'2-digit', day:'2-digit'});
-  const bearings = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
-  const hours = data.periods.map(p => {
-    const time = Date.parse(p.startTime) / 1000;
-    const bearing = bearings.indexOf(p.windDirection);
-    const speed = /^(\d+) mph$/.exec(p.windSpeed);
-    return {time, day:dayKey.format(time * 1000), description:p.shortForecast,
-      temperature_2m:Number.isFinite(p.temperature) ? (p.temperatureUnit === 'F' ? (p.temperature - 32) * 5 / 9 : p.temperature) : undefined,
-      wind_speed_10m:speed ? Number(speed[1]) * 1.609344 : undefined,
-      wind_direction_10m:bearing < 0 ? undefined : bearing * 22.5,
-      relative_humidity_2m:p.relativeHumidity?.value, dew_point_2m:p.dewpoint?.value,
-      precipitation_probability:p.probabilityOfPrecipitation?.value};
-  });
-  const grouped = new Map();
-  for (const hour of hours) {
-    if (!grouped.has(hour.day)) grouped.set(hour.day,[]);
-    grouped.get(hour.day).push(hour);
-  }
-  const days = [...grouped].map(([day, entries]) => {
-    const temperatures = entries.map(h => h.temperature_2m).filter(Number.isFinite);
-    return {day, description:entries[Math.floor(entries.length / 2)].description,
-      temperature_2m_min:temperatures.length ? Math.min(...temperatures) : undefined,
-      temperature_2m_max:temperatures.length ? Math.max(...temperatures) : undefined};
-  });
-  if (!hours.length || !Number.isFinite(hours[0].temperature_2m)) throw new Error('Invalid NWS forecast');
-  return {hours, days, zone, elevation:data.elevation?.value, source:'nws', issued:data.updateTime};
 }
 
 export const conditionKey = code => ({

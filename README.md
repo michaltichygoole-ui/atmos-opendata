@@ -35,7 +35,7 @@ The publication job runs twice daily, on main pushes and on demand. A deployment
 
 ## Atmos Earth
 
-The map lives at [`/pocasi/`](https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/). It displays a bounded snapshot of four global GFS forecast steps and a separate Open-Meteo point forecast.
+The map lives at [`/pocasi/`](https://michaltichygoole-ui.github.io/atmos-opendata/pocasi/). The map selects a location for the Open-Meteo point forecast. The explorer includes on-demand environmental, marine, ensemble, archive and climate products.
 
 ```sh
 python3 scripts/build.py

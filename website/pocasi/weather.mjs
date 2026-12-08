@@ -1,4 +1,3 @@
-import {mercatorTileURL} from './layers.mjs';
 import {getJSON, parsePlace} from './forecast.mjs';
 import {language, t} from './i18n.mjs';
 import {readStorage, writeStorage} from './units.mjs';
@@ -142,36 +141,10 @@ if (mapView) {
   mapView.addControl(new maplibregl.ScaleControl(), 'bottom-left');
   if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl(), 'top-right');
   mapView.on('click', ({lngLat}) => selectPlace(lngLat.lat, lngLat.lng));
-  let activeRaster;
-  let revision = 0;
   map = {
-    raster(tile, alpha, onError) {
-      const current = ++revision;
-      function replace() {
-        if (current !== revision) return;
-        if (mapView.getLayer('weather-raster')) mapView.removeLayer('weather-raster');
-        if (mapView.getSource('weather-raster')) mapView.removeSource('weather-raster');
-        activeRaster = onError;
-        if (!tile) return;
-        mapView.addSource('weather-raster',{type:'raster',tiles:[tile.url],tileSize:256,
-          maxzoom:tile.maxzoom,bounds:tile.bounds,attribution:tile.attribution});
-        mapView.addLayer({id:'weather-raster',type:'raster',source:'weather-raster',
-          paint:{'raster-fade-duration':0,'raster-opacity':alpha}});
-      }
-      if (mapView.isStyleLoaded() || mapView.getLayer('osm')) replace();
-      else mapView.once('load',replace);
-    },
-    opacity(alpha) {
-      if (mapView.getLayer('weather-raster')) mapView.setPaintProperty('weather-raster','raster-opacity',alpha);
-    },
-    refresh() {mapView.resize();},
     select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
-    on:(events, handler) => events.split(' ').forEach(event => mapView.on(event, handler)),
-    project:(lat, lon) => mapView.project([lon, lat]),
-    unproject:(x,y) => mapView.unproject([x,y]),
-    center:() => mapView.getCenter(), zoom:() => mapView.getZoom(),
+    zoom:() => mapView.getZoom(),
   };
-  mapView.on('error', event => {if (event.sourceId === 'weather-raster') activeRaster?.();});
 } else if (window.L) {
   const mapView = L.map('map', {zoomControl:false}).setView([latitude, longitude], zoom);
   L.control.zoom({position:'topright'}).addTo(mapView);
@@ -181,31 +154,9 @@ if (mapView) {
   }).addTo(mapView);
   marker = L.circleMarker([latitude, longitude], {radius:9, color:'#10212a', fillColor:'#46e2b9', fillOpacity:1}).addTo(mapView);
   mapView.on('click', ({latlng}) => selectPlace(latlng.lat, latlng.lng));
-  let activeRaster;
-  const WeatherTiles = L.TileLayer.extend({
-    getTileUrl(coords) {
-      return this._url.includes('{bbox-epsg-3857}') ?
-        mercatorTileURL(this._url,coords.x,coords.y,coords.z) : L.TileLayer.prototype.getTileUrl.call(this,coords);
-    },
-  });
   map = {
-    raster(tile, alpha, onError) {
-      if (activeRaster) mapView.removeLayer(activeRaster);
-      if (!tile) {activeRaster = null; return;}
-      const extent = tile.bounds;
-      activeRaster = new WeatherTiles(tile.url,{maxNativeZoom:tile.maxzoom,maxZoom:19,opacity:alpha,
-        bounds:extent ? [[extent[1],extent[0]],[extent[3],extent[2]]] : undefined,
-        attribution:tile.attribution, crossOrigin:true});
-      activeRaster.on('tileerror',onError).addTo(mapView);
-      marker.bringToFront();
-    },
-    opacity(alpha) {activeRaster?.setOpacity(alpha);},
-    refresh() {mapView.invalidateSize(false);},
     select(lat, lon) {marker.setLatLng([lat, lon]); mapView.panTo([lat, lon]);},
-    on:(events, handler) => mapView.on(events, handler),
-    project:(lat, lon) => mapView.latLngToContainerPoint([lat,lon]),
-    unproject:(x,y) => mapView.containerPointToLatLng([x,y]),
-    center:() => mapView.getCenter(), zoom:() => mapView.getZoom(),
+    zoom:() => mapView.getZoom(),
   };
 }
 window.atmosMap = map;

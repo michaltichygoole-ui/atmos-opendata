@@ -35,14 +35,6 @@ jobs:
           fi
           python3 scripts/build.py --base-url "$BASE_URL" --probe-origin "$REPO_URL" --previous-health previous.json
           node --check dist/app.js
-      - name: Refresh bounded global forecast
-        run: |
-          python3 -m venv "$RUNNER_TEMP/atmos-gfs"
-          "$RUNNER_TEMP/atmos-gfs/bin/python" -m pip install -r scripts/requirements-gfs.txt
-          "$RUNNER_TEMP/atmos-gfs/bin/python" scripts/refresh_gfs.py --out dist/pocasi/data
-          python3 scripts/render_gfs.py dist/pocasi/data
-          python3 scripts/refresh_gibs.py dist/pocasi/data || echo "Retaining the bundled NASA catalog"
-          python3 scripts/refresh_dwd.py dist/pocasi/data || echo "Retaining the bundled DWD catalog"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
