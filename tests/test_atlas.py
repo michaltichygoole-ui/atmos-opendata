@@ -1,11 +1,12 @@
 """Tests for model-map server rendering without any live requests."""
 import importlib.util
 import unittest
+from urllib.error import HTTPError, URLError
 
 ATLAS_DEPS = all(importlib.util.find_spec(name) for name in ('numpy','PIL'))
 if ATLAS_DEPS:
     import numpy as np
-    from scripts.refresh_atlas import finer_grid_mask, interpolate, paint
+    from scripts.refresh_atlas import finer_grid_mask, interpolate, paint, transient_error
 
 
 @unittest.skipUnless(ATLAS_DEPS, 'Install scripts/requirements-atlas.txt for renderer tests')
@@ -27,3 +28,9 @@ class AtlasRenderingTests(unittest.TestCase):
             {'threshold':.1,'stops':[[.1,'#0000ff'],[5,'#ff0000']]},230))
         self.assertEqual(rgba[0,:,3].tolist(),[0,0,230,230])
         self.assertEqual(rgba[0,-1,:3].tolist(),[255,0,0])
+
+    def test_only_transient_network_and_gateway_failures_are_retried(self):
+        self.assertTrue(transient_error(URLError(TimeoutError())))
+        self.assertTrue(transient_error(HTTPError('https://example.test',503,'busy',None,None)))
+        self.assertFalse(transient_error(HTTPError('https://example.test',429,'rate limited',None,None)))
+        self.assertFalse(transient_error(URLError('invalid certificate')))
