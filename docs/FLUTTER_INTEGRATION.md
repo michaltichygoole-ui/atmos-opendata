@@ -13,3 +13,5 @@ The original embed=1 also works. The normal header and point drawer are suppress
     window.AtmosEarth?.setView({lat: 50.08, lon: 14.43, zoom: 8, layer: 'radar'})
 
 Only finite, in-range coordinates and published layer IDs are accepted; zoom is clamped. Optional time is an ISO timestamp. The function returns a boolean indicating whether the command was accepted. This bridge does not listen for arbitrary cross-origin messages. Pass structured JSON serialized from trusted values. Android source was unavailable, so no native Flutter integration or on-device WebView regression was tested.
+
+Liquid Glass zachovává veřejné parametry a validaci window.AtmosEarth.setView. Kombinace uložená v prohlížeči se nepřenáší do režimu embed. Izobary se zobrazí v nabídce, pokud manifest oznamuje dostupnost odpovídajících souborů. Integrace s nativním klientem je ověřena jako webové rozhraní v Chromium. Zdrojový kód aplikace Atmos pro Android ani fyzický Pixel 10 nebyly při této změně k dispozici.

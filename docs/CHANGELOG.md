@@ -31,3 +31,10 @@
 - Separate ČHMÚ/GeoMet radar, NASA IMERG precipitation estimate and combined observational view. Per-source ages and native legends.
 - Additional IFS model fields, viewport-aware regional PNG quadrants, UTC timeline option, wind controls and performance profiles.
 - Additive shared map catalog under API v1 and a validated embedded map command for Flutter.
+
+## Liquid Glass Edition
+
+- Adaptivní vizuální režimy, plovoucí panely, mobilní výběr vrstev a popisky měst bez rámečků.
+- Katalog vrstev podle témat, vyhledávání bez ohledu na diakritiku a tlačítko návratu k nejbližšímu aktuálnímu času.
+- Kombinace kompatibilních modelových rastrů, průsvitnosti, izobar, větru a měst s předvolbami a místním uložením.
+- Denní optické mozaiky NOAA‑20 VIIRS jako samostatná satelitní vrstva. Katalog API v1 doplňuje šablony VIIRS a izobar.
