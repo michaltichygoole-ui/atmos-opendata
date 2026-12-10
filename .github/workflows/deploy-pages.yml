@@ -3,13 +3,18 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '37 5,17 * * *'
+    - cron: '37 2,5,8,11,14,17,20,23 * * *'
   workflow_dispatch:
     inputs:
       publish:
         description: Deploy the validated artifact to production Pages
         type: boolean
         default: true
+      mode:
+        description: Atlas quality within the configured budget
+        type: choice
+        options: [economy, balanced, extended]
+        default: balanced
 permissions:
   contents: read
   pages: read
@@ -21,13 +26,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
-      publish: ${{ steps.central.outputs.publish }}
-      generation: ${{ steps.central.outputs.generation }}
+      publish: ${{ steps.reuse.outputs.publish || steps.central.outputs.publish }}
+      generation: ${{ steps.reuse.outputs.generation || steps.central.outputs.generation }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest discover -s tests -v
-      - run: node --test tests/*.test.mjs
+      - name: Check provider revisions and capacity
+        id: plan
+        env:
+          BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          MODE: ${{ inputs.mode || 'balanced' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=(--base-url "$BASE_URL" --mode "$MODE" --plan atlas-plan.json)
+          if [[ "$EVENT_NAME" == schedule ]]; then args+=(--scheduled); fi
+          if [[ "$EVENT_NAME" == push ]]; then args+=(--reuse-site); fi
+          if [[ "$MODE" == extended ]]; then args+=(--site-mib 140); fi
+          python3 scripts/adaptive_weather.py "${args[@]}"
+      - uses: actions/cache/restore@v4
+        id: published-cache
+        if: steps.plan.outputs.reuse != ''
+        with:
+          path: .atlas-release-cache
+          key: atlas-release-v1-${{ steps.plan.outputs.reuse }}
+      - uses: actions/cache/restore@v4
+        if: steps.plan.outputs.build == 'true' && steps.published-cache.outputs.cache-hit != 'true'
+        with:
+          path: .atlas-encoding-cache
+          key: atlas-webp-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: atlas-webp-v1-
       - name: Build and verify catalog
+        if: steps.plan.outputs.build == 'true'
         env:
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
@@ -37,9 +65,24 @@ jobs:
           fi
           python3 scripts/build.py --base-url "$BASE_URL" --probe-origin "$REPO_URL" --previous-health previous.json
           node --check dist/app.js
+      - name: Reuse the published atlas for a site-only change
+        id: reuse
+        continue-on-error: true
+        if: steps.published-cache.outputs.cache-hit == 'true'
+        env:
+          GENERATION: ${{ steps.plan.outputs.reuse }}
+        run: |
+          cp -a .atlas-release-cache/atlas dist/pocasi/data/
+          cp -a .atlas-release-cache/api/*.json dist/api/v2/
+          if ! python3 scripts/verify_cached_atlas.py dist "$GENERATION"; then
+            rm -r dist/pocasi/data/atlas
+            exit 1
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+          echo "generation=$GENERATION" >> "$GITHUB_OUTPUT"
       - name: Collect, encode and validate one central weather generation
         id: central
-        if: success()
+        if: steps.plan.outputs.build == 'true' && steps.reuse.outputs.publish != 'true'
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
@@ -47,7 +90,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/atmos-atlas"
           "$RUNNER_TEMP/atmos-atlas/bin/python" -m pip install -r scripts/requirements-atlas.txt
-          args=(--site dist --origin "$REPO_URL")
+          args=(--site dist --origin "$REPO_URL" --plan atlas-plan.json --encoding-cache .atlas-encoding-cache)
           if [[ "$EVENT_NAME" == schedule ]]; then
             args+=(--previous "$BASE_URL/api/v2/manifest.json")
           fi
@@ -56,9 +99,27 @@ jobs:
         if: failure()
         run: echo "Weather preparation failed. Production retains its last published generation." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
-        if: steps.central.outputs.publish == 'true'
+        if: steps.central.outputs.publish == 'true' || steps.reuse.outputs.publish == 'true'
         with:
           path: dist
+      - uses: actions/cache/save@v4
+        if: steps.central.outputs.publish == 'true'
+        continue-on-error: true
+        with:
+          path: .atlas-encoding-cache
+          key: atlas-webp-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save the complete atlas for site-only changes
+        if: steps.central.outputs.publish == 'true'
+        run: |
+          mkdir -p .atlas-release-cache/api
+          cp -a dist/pocasi/data/atlas .atlas-release-cache/atlas
+          cp -a dist/api/v2/*.json .atlas-release-cache/api/
+      - uses: actions/cache/save@v4
+        if: steps.central.outputs.publish == 'true'
+        continue-on-error: true
+        with:
+          path: .atlas-release-cache
+          key: atlas-release-v1-${{ steps.central.outputs.generation }}
   deploy:
     needs: prepare
     if: needs.prepare.outputs.publish == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)

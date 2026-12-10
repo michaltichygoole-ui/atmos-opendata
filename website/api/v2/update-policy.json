@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "classes": {
+    "LIVE": {"priority":0,"targetMinutes":[5,10]},
+    "SATELLITE":{"priority":1,"targetMinutes":[10,30]},
+    "NOWCAST":{"priority":1,"targetMinutes":[15,30]},
+    "CURRENT":{"priority":1,"targetMinutes":[30,60]},
+    "FORECAST_SHORT":{"priority":2,"targetMinutes":null},
+    "FORECAST_MEDIUM":{"priority":3,"targetMinutes":null},
+    "FORECAST_LONG":{"priority":4,"targetMinutes":[360,720]},
+    "AGRO_DYNAMIC":{"priority":3,"targetMinutes":[180,360]},
+    "AGRO_DAILY":{"priority":4,"targetMinutes":[1440,1440]},
+    "ENVIRONMENT":{"priority":4,"targetMinutes":null},
+    "STATIC":{"priority":5,"targetMinutes":null}
+  },
+  "products":[
+    {"id":"chmi","class":"LIVE","kind":"radar","delivery":"provider","intervalMinutes":5,"maxAgeMinutes":30,"catalog":"radar.json"},
+    {"id":"canada","class":"LIVE","kind":"radar","delivery":"provider","intervalMinutes":6,"maxAgeMinutes":30,"catalog":"radar.json"},
+    {"id":"imerg","class":"SATELLITE","kind":"satellite-estimate","delivery":"provider","intervalMinutes":30,"maxAgeMinutes":720,"catalog":"satellite.json"},
+    {"id":"viirs","class":"SATELLITE","kind":"optical-imagery","delivery":"provider","intervalMinutes":1440,"maxAgeMinutes":4320,"catalog":"satellite.json"},
+    {"id":"radiation","class":"SATELLITE","kind":"satellite-estimate","delivery":"point-on-demand","intervalMinutes":60,"catalog":"agro/radiation.json"},
+    {"id":"ifs","class":"FORECAST_SHORT","kind":"forecast","delivery":"atlas","catalog":"layers.json"},
+    {"id":"marine","class":"FORECAST_SHORT","kind":"forecast","delivery":"atlas","catalog":"marine.json"},
+    {"id":"point-weather","class":"FORECAST_LONG","kind":"forecast","delivery":"point-on-demand","catalog":"agro/catalog.json"},
+    {"id":"soil","class":"AGRO_DYNAMIC","kind":"forecast","delivery":"point-on-demand","catalog":"agro/catalog.json"},
+    {"id":"agro-indices","class":"AGRO_DAILY","kind":"derived","delivery":"local","catalog":"agro/catalog.json"},
+    {"id":"coast","class":"STATIC","kind":"geometry","delivery":"repository","catalog":"licenses.json"}
+  ],
+  "budget":{"siteMiB":120,"reserveMiB":20,"scheduledMinimumHours":11.5,"minimumHorizonHours":3},
+  "modes":{
+    "economy":{"indices":[2,5,8,14,20,26],"estimateMiB":74},
+    "balanced":{"indices":[2,5,8,11,14,17,20,23,26],"estimateMiB":95},
+    "extended":{"indices":[2,4,6,8,10,12,14,16,20,23,26],"estimateMiB":109}
+  }
+}

@@ -1,5 +1,10 @@
 """Shared on-wire encodings for bounded static weather products."""
+import hashlib
 import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
 import math
 
 import numpy as np
@@ -40,7 +45,37 @@ def city_shards(destination, prefix, cities, gusts):
     return sorted(groups)
 
 
-def encode_webp(staging):
+def encode_webp(staging, cache=None, recipe=''):
+    hits = 0
+    count = 0
+    if cache is not None:
+        cache.mkdir(parents=True,exist_ok=True)
     for path in staging.glob('*.png'):
+        count += 1
+        output=path.with_suffix('.webp')
+        key = hashlib.sha256(recipe.encode()+path.read_bytes()).hexdigest() if cache is not None else None
+        cached = cache/f'{key}.webp' if key else None
+        if cached is not None and cached.is_file():
+            shutil.copyfile(cached,output)
+            os.utime(cached,None)
+            hits += 1
+            continue
         with Image.open(path) as image:
-            image.save(path.with_suffix('.webp'),format='WEBP',lossless=True,method=4)
+            image.save(output,format='WEBP',lossless=True,method=4)
+        if cached is not None:
+            with tempfile.NamedTemporaryFile(dir=cache,delete=False) as handle:
+                temporary=Path(handle.name)
+            try:
+                shutil.copyfile(output,temporary)
+                temporary.replace(cached)
+            finally:
+                temporary.unlink(missing_ok=True)
+    if cache is not None:
+        entries=sorted(((p.stat(),p) for p in cache.glob('*.webp')),key=lambda item:item[0].st_mtime)
+        total=sum(stat.st_size for stat,_ in entries)
+        for stat,path in entries:
+            if total<=80*1024**2:
+                break
+            path.unlink()
+            total-=stat.st_size
+    return {'webpFiles':count,'webpReused':hits}

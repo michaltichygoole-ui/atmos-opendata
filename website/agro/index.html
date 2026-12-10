@@ -23,6 +23,10 @@
 <section><h2>Výhled na 14 dní</h2><div id="daily" class="scroll" tabindex="0" aria-label="Tabulka denní předpovědi"></div>
 <details><summary>Hodinový výhled na 48 hodin</summary><div id="hourly" class="scroll" tabindex="0" aria-label="Tabulka hodinové předpovědi"></div></details>
 <details><summary>Historická vodní bilance</summary><form id="history"><label>Počet dní<select name="days"><option>7</option><option>30</option><option>90</option><option>365</option></select></label><button>Načíst archiv</button></form><p id="history-result" role="status"></p></details></section>
+<section><h2>Satelitní záření</h2><p>Hodinový družicový odhad pro vybranou lokalitu. Čas a denní součty jsou v UTC.</p>
+<button id="radiation-load" type="button">Načíst poslední dva celé dny</button>
+<p id="radiation-status" role="status"></p><div id="radiation" class="scroll" tabindex="0" aria-label="Hodinové družicové záření"></div>
+<p><a href="https://open-meteo.com/en/docs/satellite-radiation-api">Zdroj a atribuce Open-Meteo Satellite Radiation API</a></p></section>
 <section><h2>Plánovač prací</h2><p>Orientační pravidla podle vašich mezí. Plánovač vyhodnocuje počasí.</p><form id="limits">
 <label>Činnost<select id="activity"></select></label>
 <label>Nejnižší teplota (°C)<input name="minTemperature" type="number" step=".1" min="-60" max="60" required></label>

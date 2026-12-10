@@ -1,0 +1,23 @@
+{
+  "schemaVersion":1,
+  "id":"satellite-radiation",
+  "kind":"satellite-estimate",
+  "source":"Open-Meteo Satellite Radiation API",
+  "upstream":"EUMETSAT MTG/MSG · Himawari · NOAA GOES",
+  "endpoint":"https://satellite-api.open-meteo.com/v1/archive",
+  "docs":"https://open-meteo.com/en/docs/satellite-radiation-api",
+  "terms":"https://open-meteo.com/en/terms",
+  "license":"https://creativecommons.org/licenses/by/4.0/",
+  "temporalResolutionMinutes":60,
+  "timeZone":"UTC",
+  "delivery":"point-on-demand",
+  "fields":{
+    "shortwave_radiation":"W/m²",
+    "direct_radiation":"W/m²",
+    "diffuse_radiation":"W/m²",
+    "direct_normal_irradiance":"W/m²",
+    "global_tilted_irradiance":"W/m²",
+    "shortwave_radiation_clear_sky":"W/m²",
+    "sunshine_duration":"s"
+  }
+}

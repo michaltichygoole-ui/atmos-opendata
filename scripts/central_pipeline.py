@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import resource
+import shutil
 import time
 import urllib.request
 
@@ -15,6 +16,7 @@ from PIL import Image
 
 from refresh_atlas import GRID, HOURS, LAYERS, fetch_all, snapshots, transient_error
 from refresh_marine import fetch_marine
+from adaptive_weather import POLICY, recipe
 
 SCHEMA = 2
 MAX_SITE_BYTES = 120 * 1024**2
@@ -99,7 +101,7 @@ def validate_assets(atlas, items):
             raise ValueError(f'Invalid current vectors at index {index}')
 
 
-def publish_catalog(site, fingerprint):
+def publish_catalog(site, fingerprint, adaptive=None, metrics=None):
     directory = site/'pocasi/data/atlas'
     atlas = json.loads((directory/'manifest.json').read_text())
     v1 = json.loads((site/'api/v1/map-layers.json').read_text())
@@ -124,7 +126,7 @@ def publish_catalog(site, fingerprint):
         currentVectorTemplate=path+'{generation}-world-current-vectors-{index}.bin',currentVectorUnit='m/s')
     docs = {
         'manifest': {'atlas':path+'manifest.json','atlasSnapshot':atlas,'inputSha256':fingerprint,
-                    'endpoints':{name:name+'.json' for name in ('layers','models','radar','satellite','marine','cities','availability','health','licenses','inventory')}},
+                    'adaptive':adaptive,'policy':'update-policy.json','endpoints':{name:name+'.json' for name in ('layers','models','radar','satellite','marine','cities','availability','health','licenses','inventory','operations')}},
         'layers': {'forecast':forecast,'layers':[ *atlas['layers'],'isobars'],'numericLayers':atlas['numericLayers'],
                    'config':'../../pocasi/atlas-config.json','projection':'EPSG:3857','gridProjection':'EPSG:4326','format':'webp',
                    'rasterTemplate':path+'{generation}-{area}-{layer}-{index}.webp',
@@ -143,6 +145,9 @@ def publish_catalog(site, fingerprint):
         'health': {'status':'validated','forecastAndMarineValidUntil':iso(expiry),'observations':'provider-live'},
         'licenses': {'forecast':LICENSE,'marine':LICENSE,'terms':'https://open-meteo.com/en/terms',
                      'coastline':'https://www.naturalearthdata.com/about/terms-of-use/'},
+        'operations': {'mode':(adaptive or {}).get('mode'),'metrics':metrics,'budgetMiB':(adaptive or {}).get('budgetMiB'),
+                       'publishedProducts':len(atlas['layers'])+len(atlas['marine']['layers'])+1,
+                       'availability':{'radar':'provider','satellite':'provider','nowcast':'unavailable','models':'atlas','agro':'point','static':'repository'}},
         'inventory': {'base':path,'assetCount':len(items),'assetBytes':sum(i['bytes'] for i in items.values()),'assets':items},
     }
     for key,value in docs.items():
@@ -157,7 +162,14 @@ def main():
     parser.add_argument('--profile-points',type=Path)
     parser.add_argument('--saved-weather',type=Path)
     parser.add_argument('--saved-marine',type=Path)
+    parser.add_argument('--plan',type=Path)
+    parser.add_argument('--encoding-cache',type=Path)
     args = parser.parse_args()
+    adaptive = json.loads(args.plan.read_text()) if args.plan else {'mode':'balanced','budgetMiB':POLICY['budget']['siteMiB'],'recipe':recipe()}
+    if not adaptive.get('mode'):
+        parser.error('no mode fits the configured budget')
+    counters={'forecastRequests':0,'marineRequests':0}
+    mode = adaptive['mode']
     clock = time.perf_counter()
     if bool(args.saved_weather)!=bool(args.saved_marine):
         parser.error('both saved inputs are required for an offline profile')
@@ -171,9 +183,9 @@ def main():
             weather_bytes = int(weather['source_bytes']) if 'source_bytes' in weather else None
     else:
         start = dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
-        stamps,rows,weather_bytes = fetch_all(args.origin,start)
+        stamps,rows,weather_bytes = fetch_all(args.origin,start,counters)
         time.sleep(10) # Preserve the shared request budget across provider endpoints.
-        ocean_values,marine_bytes = fetch_marine(args.origin,start,HOURS,GRID['world'],retry=transient_error)
+        ocean_values,marine_bytes = fetch_marine(args.origin,start,HOURS,GRID['world'],retry=transient_error,counters=counters)
         if args.profile_points:
             args.profile_points.mkdir(parents=True,exist_ok=True)
             np.savez_compressed(args.profile_points/'weather.npz',times=stamps,points=list(rows),values=list(rows.values()),source_bytes=weather_bytes)
@@ -181,22 +193,38 @@ def main():
     fetched = time.perf_counter()
     fingerprint = input_fingerprint(stamps,list(rows.values()),ocean_values)
     previous = read_previous(args.previous)
-    if previous.get('inputSha256')==fingerprint:
+    if previous.get('inputSha256')==fingerprint and (previous.get('adaptive') or {}).get('recipe')==adaptive['recipe'] and (previous.get('adaptive') or {}).get('mode')==mode:
         print('The validated normalized generation is already published.')
         return
     atlas = args.site/'pocasi/data/atlas'
     atlas.mkdir(parents=True,exist_ok=True)
     if any(atlas.iterdir()):
         raise ValueError('Central processing requires a fresh deployment directory')
-    snapshots(stamps,rows,atlas,ocean=ocean_values,central=True)
-    publish_catalog(args.site,fingerprint)
-    size = sum(path.stat().st_size for path in args.site.rglob('*') if path.is_file())
-    if size>MAX_SITE_BYTES:
-        raise ValueError(f'Deployment exceeds budget: {size} > {MAX_SITE_BYTES} bytes')
-    print(json.dumps({'forecast_source_bytes':weather_bytes,'marine_source_bytes':marine_bytes,
-        'normalized_bytes':sum(value.nbytes for value in rows.values())+ocean_values.nbytes,
-        'collect_seconds':round(fetched-clock,2),'render_and_validate_seconds':round(time.perf_counter()-fetched,2),
-        'peak_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,'site_bytes':size}))
+    cap = min(MAX_SITE_BYTES,(adaptive['budgetMiB']-POLICY['budget']['reserveMiB'])*1024**2)
+    while True:
+        work = snapshots(stamps,rows,atlas,ocean=ocean_values,central=True,indices=POLICY['modes'][mode]['indices'],
+                         encoding_cache=args.encoding_cache,recipe=adaptive['recipe'])
+        adaptive['mode']=mode
+        metrics={'forecastSourceBytes':weather_bytes,'marineSourceBytes':marine_bytes,
+                 'collectSeconds':round(fetched-clock,2),'renderSeconds':round(time.perf_counter()-fetched,2),
+                 'peakRssKiB':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                 'metadataRequests':adaptive.get('metadataRequests',0),**counters,**work}
+        publish_catalog(args.site,fingerprint,adaptive,metrics)
+        size = sum(path.stat().st_size for path in args.site.rglob('*') if path.is_file())
+        if size<=cap:
+            break
+        if mode=='economy':
+            raise ValueError(f'Deployment exceeds budget: {size} > {cap} bytes')
+        print(f'{mode} exceeded the capacity reserve; reducing output to economy',flush=True)
+        mode='economy'
+        shutil.rmtree(atlas)
+        atlas.mkdir()
+    metrics.update(siteBytes=size,headroomBytes=adaptive['budgetMiB']*1024**2-size)
+    operations=args.site/'api/v2/operations.json'
+    overview=json.loads(operations.read_text())
+    overview['metrics']=metrics
+    write(operations,overview)
+    print(json.dumps(metrics),flush=True)
     if output := os.environ.get('GITHUB_OUTPUT'):
         with open(output,'a') as stream:
             print('publish=true',file=stream)
