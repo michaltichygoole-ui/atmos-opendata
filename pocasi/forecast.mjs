@@ -16,14 +16,14 @@ export function forecastURL(latitude, longitude, model) {
   return url;
 }
 
-export async function getJSON(url, signal) {
+export async function getJSON(url, signal, options) {
   const request = new AbortController();
   const cancel = () => request.abort();
   if (signal?.aborted) cancel();
   signal?.addEventListener('abort', cancel, {once:true});
   const timer = setTimeout(cancel, 10000);
   try {
-    const response = await fetch(url, {signal:request.signal});
+    const response = await fetch(url, {...options,signal:request.signal});
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return await response.json();
   } finally {

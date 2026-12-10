@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "source": "Open-Meteo Forecast",
+  "terms": "https://open-meteo.com/en/terms",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "profiles": [
+    {"id":"field","cs":"Polní zemědělství","en":"Arable farming","focus":"water"},
+    {"id":"orchard","cs":"Sady a zahrady","en":"Orchards and gardens","focus":"frost"},
+    {"id":"vine","cs":"Vinohradnictví","en":"Viticulture","focus":"growth"},
+    {"id":"cattle","cs":"Chov skotu","en":"Cattle farming","focus":"heat"},
+    {"id":"bees","cs":"Včelařství","en":"Beekeeping","focus":"bee"},
+    {"id":"contract","cs":"Zemědělské služby","en":"Agricultural services","focus":"work"}
+  ],
+  "activities": [
+    {"id":"harvest","cs":"Sklizeň","en":"Harvest","minTemperature":5,"maxWind":25,"maxGust":40,"maxRain":0,"minHours":3},
+    {"id":"hay","cs":"Senoseč","en":"Haymaking","minTemperature":12,"maxWind":25,"maxGust":40,"maxRain":0,"minHours":4},
+    {"id":"hives","cs":"Prohlídka včelstev","en":"Hive inspection","minTemperature":14,"maxWind":18,"maxGust":28,"maxRain":0,"minHours":2}
+  ],
+  "units": {"temperature":"°C","precipitation":"mm","wind":"km/h","soilMoisture":"m³/m³","area":"ha","waterVolume":"m³"}
+}

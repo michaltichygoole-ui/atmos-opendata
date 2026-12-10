@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atmos Agro · Počasí pro hospodářství</title>
+<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="agro.css">
+<script type="module" src="agro.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Přejít na obsah</a>
+<header><nav><a class="brand" href="./">Atmos <strong>Agro</strong></a><div class="links"><a href="../pocasi/">Mapa počasí</a><a href="../status/">Stav dat</a><a href="metodiky.html">Jak Atmos počítá</a></div></nav></header>
+<main id="main">
+<div class="intro-agro"><h1>Počasí pro hospodářství</h1><p>Čtrnáctidenní výhled, půdní podmínky a meteorologická okna pro práci venku.</p></div>
+<section class="controls" aria-label="Lokalita a profil">
+<form id="search"><label>Najít lokalitu<input name="name" required minlength="2" placeholder="Například Mikulov"></label><button>Vyhledat</button></form>
+<div id="matches" aria-live="polite"></div>
+<form id="point"><label>Zeměpisná šířka<input name="latitude" type="number" step="any" min="-90" max="90" value="48.81" required></label><label>Zeměpisná délka<input name="longitude" type="number" step="any" min="-180" max="180" value="16.64" required></label><button>Načíst počasí</button></form>
+<label>Profesní profil<select id="profile"></select></label>
+<p id="status" role="status"></p>
+</section>
+<div id="dashboard" hidden>
+<section aria-labelledby="location"><h2 id="location"></h2><p id="provenance"></p><div id="metrics" class="cards"></div></section>
+<section><h2>Výhled na 14 dní</h2><div id="daily" class="scroll" tabindex="0" aria-label="Tabulka denní předpovědi"></div>
+<details><summary>Hodinový výhled na 48 hodin</summary><div id="hourly" class="scroll" tabindex="0" aria-label="Tabulka hodinové předpovědi"></div></details>
+<details><summary>Historická vodní bilance</summary><form id="history"><label>Počet dní<select name="days"><option>7</option><option>30</option><option>90</option><option>365</option></select></label><button>Načíst archiv</button></form><p id="history-result" role="status"></p></details></section>
+<section><h2>Plánovač prací</h2><p>Orientační pravidla podle vašich mezí. Plánovač vyhodnocuje počasí.</p><form id="limits">
+<label>Činnost<select id="activity"></select></label>
+<label>Nejnižší teplota (°C)<input name="minTemperature" type="number" step=".1" min="-60" max="60" required></label>
+<label>Vítr nejvýše (km/h)<input name="maxWind" type="number" min="0" max="150" required></label>
+<label>Nárazy nejvýše (km/h)<input name="maxGust" type="number" min="0" max="200" required></label>
+<label>Srážky nejvýše (mm/h)<input name="maxRain" type="number" min="0" max="50" step=".1" required></label>
+<label>Délka okna (h)<input name="minHours" type="number" min="1" max="48" required></label>
+<button>Vyhodnotit podmínky</button></form><ol id="windows"></ol>
+<details><summary>Meze výpočtů a výměra</summary><form id="indices">
+<label>Základ GDD (°C)<input name="base" type="number" value="10" min="-10" max="35" step=".1" required></label>
+<label>Horní mez GDD (°C)<input name="cap" type="number" min="-10" max="55" step=".1"></label>
+<label>Mez mrazu ve 2 m (°C)<input name="frost" type="number" value="0" min="-40" max="15" step=".1" required></label>
+<label>Výměra (ha)<input name="hectares" type="number" value="1" min=".01" max="100000" step=".01" required></label>
+<button>Přepočítat</button></form></details>
+</section></div>
+<section><h2>Moje lokality</h2><p>Názvy lokalit a záloha zůstávají v prohlížeči. Souřadnice zvolené pro výpočet počasí se odesílají poskytovateli předpovědi.</p>
+<form id="save"><label>Název místa<input name="name" maxlength="100" required></label><button>Uložit aktuální souřadnice</button></form>
+<ul id="places"></ul><div class="actions"><button id="backup">Stáhnout zálohu</button><label>Import zálohy JSON<input type="file" id="import" accept=".json,application/json"></label></div><p id="storage-status" role="status"></p>
+</section>
+<section><h2>Moje pozemky</h2><p>Geometrie se ukládá do tohoto prohlížeče. Výměra v seznamu je orientační.</p>
+<div class="actions"><label>Import GeoJSON<input type="file" id="plot-import" accept=".geojson,.json,application/geo+json"></label><button id="plot-export">Exportovat pozemky</button></div><ul id="plots"></ul><p id="plots-status" role="status"></p></section>
+</main><footer><a href="../pocasi/">Atmos Earth</a><a href="https://open-meteo.com/">Open-Meteo</a><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
+</body></html>
