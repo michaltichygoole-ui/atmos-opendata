@@ -1,4 +1,9 @@
 const messages = {
+  fresh_current:['Aktuální','Current'], fresh_expected:['Aktualizace očekávána','Update expected'],
+  fresh_delayed:['Aktualizace opožděna','Update delayed'], fresh_stale:['Zastaralá data','Stale data'],
+  fresh_unavailable:['Nedostupná data','Data unavailable'],
+  fresh_nowMissing:['Aktuální mapová vrstva zatím není dostupná.','No current map frame is available.'],
+  fresh_last:['Poslední dostupný snímek','Latest available frame'],
   layerGroupMarine:['Moře a oceány','Seas and oceans'],
   'atlas_sea-temperature':['Teplota moře','Sea temperature'],
   'atlas_wave-height':['Výška vln','Wave height'],

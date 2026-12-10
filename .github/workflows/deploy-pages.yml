@@ -19,9 +19,10 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     outputs:
       publish: ${{ steps.central.outputs.publish }}
+      generation: ${{ steps.central.outputs.generation }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -v
@@ -38,6 +39,7 @@ jobs:
           node --check dist/app.js
       - name: Collect, encode and validate one central weather generation
         id: central
+        if: success()
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
@@ -50,6 +52,9 @@ jobs:
             args+=(--previous "$BASE_URL/api/v2/manifest.json")
           fi
           "$RUNNER_TEMP/atmos-atlas/bin/python" scripts/central_pipeline.py "${args[@]}"
+      - name: Record preparation failure
+        if: failure()
+        run: echo "Weather preparation failed. Production retains its last published generation." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         if: steps.central.outputs.publish == 'true'
         with:
@@ -60,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -68,3 +74,9 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+      - uses: actions/checkout@v4
+      - name: Verify the public generation
+        env:
+          PUBLIC_URL: ${{ steps.deployment.outputs.page_url }}
+          GENERATION: ${{ needs.prepare.outputs.generation }}
+        run: python3 scripts/verify_public_weather.py "$PUBLIC_URL" "$GENERATION"

@@ -84,6 +84,7 @@ def fetch_all(origin, start=None):
     reference = None
     next_request = 0.0
     start = start or dt.datetime.now(dt.timezone.utc).replace(minute=0,second=0,microsecond=0)
+    retry_delay = 0
     source_bytes = 0
     pending = deque(coordinates[i:i+BATCH] for i in range(0,len(coordinates),BATCH))
     splits = 0
@@ -98,6 +99,8 @@ def fetch_all(origin, start=None):
                 if not transient_error(error):
                     raise
                 if attempt==0:
+                    retry_delay = min(45, max(9,retry_delay*2))
+                    next_request = max(next_request,time.monotonic()+retry_delay)
                     print(f'Transient upstream error at location {len(rows)+1}; retry.',flush=True)
                     continue
                 if splits>=4 or len(batch)<24:
@@ -111,6 +114,7 @@ def fetch_all(origin, start=None):
             if reference is not None and stamps != reference:
                 raise ValueError('Forecast hour changed during collection')
             reference = stamps
+            retry_delay = 0
             source_bytes += size
             rows.update(zip(batch,values))
             print(f'{len(rows)}/{len(coordinates)} forecast locations',flush=True)
