@@ -78,7 +78,7 @@ def transient_error(error):
     return isinstance(error, (TimeoutError,ConnectionError))
 
 
-def fetch_all(origin, start=None):
+def fetch_all(origin, start=None, counters=None):
     coordinates = list(dict.fromkeys((lat,lon) for lats,lons,_,_ in GRID.values() for lat in lats for lon in lons))
     rows = {}
     reference = None
@@ -94,6 +94,8 @@ def fetch_all(origin, start=None):
             time.sleep(max(0,next_request-time.monotonic()))
             next_request = time.monotonic()+BATCH_INTERVAL
             try:
+                if counters is not None:
+                    counters["forecastRequests"] += 1
                 stamps, values, size = query(batch,origin,start)
             except OSError as error:
                 if not transient_error(error):
@@ -258,17 +260,18 @@ def prepare_chunks(directory, manifest):
     manifest['regionalChunks'] = True
 
 
-def snapshots(stamps, rows, out, *, ocean=None, central=False):
+def snapshots(stamps, rows, out, *, ocean=None, central=False, indices=None, encoding_cache=None, recipe=""):
     created = dt.datetime.now(dt.timezone.utc)
     stamp = lambda unix: dt.datetime.fromtimestamp(unix,dt.timezone.utc).isoformat()
     # Values for precipitation represent totals over the three hours ending at each valid time.
-    indices = range(2,HOURS,3)
+    indices = indices if indices is not None else range(2,HOURS,3)
+    metrics = {}
     version = created.strftime('%Y%m%dT%H%M%SZ')
     grids = {key: {'bounds':bounds,'spacing':lons[1]-lons[0],
                    'lats':[lats[0],lats[-1]],'lons':[lons[0],lons[-1]],'width':len(lons),'height':len(lats)}
              for key,(lats,lons,bounds,_) in GRID.items()}
     manifest = {'version':version,'created':created.isoformat(),'model':'ECMWF IFS 0.25° · Open-Meteo',
-                'regions':grids,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS),'cityWeather':True,'isobars':True}
+                'regions':grids,'timelineVersion':2,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS),'cityWeather':True,'isobars':True}
     with tempfile.TemporaryDirectory(dir=out) as staging:
         scratch = Path(staging)
         next_area = {'world':'europe','europe':'czechia'}
@@ -313,7 +316,7 @@ def snapshots(stamps, rows, out, *, ocean=None, central=False):
         if central:
             if ocean is not None:
                 manifest['marine'] = render_marine(scratch,version,indices,ocean)
-            products.encode_webp(scratch)
+            metrics = products.encode_webp(scratch,encoding_cache,recipe)
             manifest.update(rasterFormat='webp', vectorFormat='int16le',
                 cityCells=cells,numericLayers=['temperature','wind','rain'])
         # Publish immutable assets before the pointer to this set.
@@ -323,6 +326,7 @@ def snapshots(stamps, rows, out, *, ocean=None, central=False):
         pointer.write_text(json.dumps(manifest,separators=(',',':')))
         pointer.replace(out/'manifest.json')
     print(f'{len(manifest["times"])} frames × {len(LAYERS)} layers × {len(GRID)} areas',flush=True)
+    return metrics
 
 
 def render_marine(staging,version,indices,raw):

@@ -37,7 +37,7 @@ def ocean_mask(size, bounds, coast=COAST):
     return np.asarray(image)
 
 
-def fetch_marine(origin, start, hours, grid, interval=9, retry=None):
+def fetch_marine(origin, start, hours, grid, interval=9, retry=None, counters=None):
     lats, lons, _, _ = grid
     times = [int(start.timestamp())+3600*i for i in range(hours)]
     points = [(lat,lon) for lat in lats for lon in lons]
@@ -56,6 +56,8 @@ def fetch_marine(origin, start, hours, grid, interval=9, retry=None):
             time.sleep(max(0,next_request-time.monotonic()))
             next_request = time.monotonic()+interval
             try:
+                if counters is not None:
+                    counters["marineRequests"] += 1
                 with urllib.request.urlopen(request,timeout=22) as response:
                     payload = response.read(500001)
                 break

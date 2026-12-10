@@ -3,11 +3,11 @@ import {getJSON} from '../pocasi/forecast.mjs';
 const $=id=>document.getElementById(id);
 const clock=value=>new Intl.DateTimeFormat('cs-CZ',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date(value))+' UTC';
 const states={current:'Aktuální',expected:'Aktualizace očekávána',delayed:'Aktualizace opožděna',stale:'Zastaralá data',unavailable:'Nedostupná data'};
-function row(title,value) {
+function row(title,value,target="details") {
   const name=document.createElement('dt'), content=document.createElement('dd');
   name.textContent=title;
   content.textContent=value;
-  $('details').append(name,content);
+  $(target).append(name,content);
 }
 const options={cache:'no-cache'};
 async function published() {
@@ -21,10 +21,30 @@ async function published() {
     row('Model',atlas.model);
     row('Připraveno',clock(index.processedAt));
     row('První a poslední snímek',clock(atlas.times[0])+' – '+clock(atlas.times.at(-1)));
-    row('Další kontrola zdroje','05:37 a 17:37 UTC podle fronty GitHub Actions');
+    row('Kontrola dostupnosti zdrojů','Každé tři hodiny v 37. minutě UTC podle fronty GitHub Actions');
+    metrics(root,index.generation);
     $('products').textContent='Pole modelu: '+atlas.layers.join(', ')+
       (atlas.marine?.layers?.length ? ' · moře: '+atlas.marine.layers.join(', ') : '');
   } catch {$('state').textContent=states.unavailable;}
+}
+async function metrics(root,generation) {
+  try {
+    const operations=await getJSON(new URL('operations.json',root),undefined,options);
+    if (operations.generation!==generation || !operations.metrics) throw new Error('Metrics unavailable');
+    const {metrics,mode,publishedProducts}=operations;
+    const number=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
+    const mib=bytes=>number.format(bytes/1024**2)+' MiB';
+    const rows=[
+      ['Režim',mode],['Zveřejněné mapové produkty',publishedProducts],
+      ['Požadavky na body při posledním sběru',metrics.forecastRequests+metrics.marineRequests],
+      ['Sběr a vykreslení',number.format(metrics.collectSeconds)+' s / '+number.format(metrics.renderSeconds)+' s'],
+      ['Hotové snímky WebP z cache',metrics.webpReused+' z '+metrics.webpFiles],
+      ['Velikost a rezerva',mib(metrics.siteBytes)+' / '+mib(metrics.headroomBytes)],
+      ['Radar a družice','Přímo od poskytovatele'],['Nowcast','Samostatná vrstva nedostupná'],
+      ['Agro a statické podklady','Bodové požadavky, lokální výpočty a statický katalog'],
+    ];
+    rows.forEach(([label,value])=>row(label,value,'operations'));
+  } catch {$('operations-note').textContent='Pro tuto generaci zatím nejsou provozní údaje.';}
 }
 async function workflow() {
   try {

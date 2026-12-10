@@ -14,7 +14,7 @@ jobs:
       - run: python3 scripts/build.py
       - run: node --check website/app.js
       - run: node --test tests/*.test.mjs
-      - run: for file in website/pocasi/*.mjs website/pocasi/sw.js; do node --check "$file" || exit; done
+      - run: for file in website/pocasi/*.mjs website/pocasi/sw.js website/agro/*.mjs website/status/*.mjs; do node --check "$file" || exit; done
       - run: npm install --prefix "$RUNNER_TEMP/atmos-browser" playwright@1.62.1
       - run: '"$RUNNER_TEMP/atmos-browser/node_modules/.bin/playwright" install --with-deps chromium'
       - run: NODE_PATH="$RUNNER_TEMP/atmos-browser/node_modules" node tests/earth-browser.cjs

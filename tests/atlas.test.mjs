@@ -47,3 +47,13 @@ test('little-endian grids preserve negative values, antimeridian and missing cel
   const uniform = Int16Array.from([20,-10,20,-10,20,-10,20,-10]);
   assert.deepEqual(windAt(europe,uniform,40.5,.5,false),[2,-1]);
 });
+
+test('versioned adaptive timelines permit irregular steps and reject duplicates and gaps',()=>{
+  const times=[0,3,6,12,18,24].map(offset=>new Date(Date.UTC(2026,11,10,0)+offset*3600000).toISOString());
+  const atlas={version:'20261210T093000Z',created:times[0],timelineVersion:2,layers:['wind'],
+    regions:{world,europe,czechia:europe},times};
+  assert.equal(validateAtlas(atlas,{wind:{}}),atlas);
+  assert.throws(()=>validateAtlas({...atlas,timelineVersion:1},{wind:{}}));
+  assert.throws(()=>validateAtlas({...atlas,times:[times[0],times[0]]},{wind:{}}));
+  assert.throws(()=>validateAtlas({...atlas,times:[times[0],times[3]]},{wind:{}}));
+});

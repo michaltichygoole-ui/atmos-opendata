@@ -11,7 +11,8 @@ const fmt=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
 const n=(value,unit='')=>Number.isFinite(value) ? fmt.format(value)+(unit ? ' '+unit : '') : '—';
 const formValues=form=>Object.fromEntries(new FormData(form));
 const storage='atmos-agro-places';
-let places=[], data, point, request, lookup, catalog, history;
+let places=[], data, point, request, lookup, catalog, history, radiation;
+const pointCache = new Map(), radiationCache = new Map();
 try {places=readPlaces(readStorage(storage,[]));} catch {}
 
 function node(type,value) {
@@ -90,6 +91,9 @@ async function load(place) {
   point=place;
   request?.abort();
   history?.abort();
+  radiation?.abort();
+  $('radiation').replaceChildren();
+  $('radiation-status').textContent='';
   $('history-result').textContent='';
   const controller=new AbortController();
   request=controller;
@@ -99,7 +103,7 @@ async function load(place) {
   url.search=new URLSearchParams({latitude:place.latitude,longitude:place.longitude,timezone:'auto',timeformat:'unixtime',
     forecast_days:14,current:'temperature_2m,relative_humidity_2m,wind_gusts_10m',daily:dailyFields,hourly:hourlyFields});
   try {
-    const result=await getJSON(url,controller.signal);
+    const result=await cachedPoint(pointCache,url,controller.signal,30*60000);
     if (controller.signal.aborted) return;
     if (!result.daily?.time?.length || !result.hourly?.time?.length) throw new Error('Empty forecast');
     for (const [type,fields] of [['hourly',hourlyFields],['daily',dailyFields]]) {
@@ -166,6 +170,61 @@ $('history').addEventListener('submit',async event=>{
     const value=total(daily.time.map((_,i)=>waterBalance(daily.precipitation_sum[i],daily.et0_fao_evapotranspiration[i])));
     target.textContent=daily.time[0]+' – '+daily.time.at(-1)+' · modelová reanalýza · P − ET₀ '+n(value,'mm');
   } catch {if (!controller.signal.aborted) target.textContent='Archiv je nedostupný.';}
+});
+
+async function cachedPoint(cache,url,signal,ttl) {
+  const prior=cache.get(url.href);
+  if (prior && Date.now()-prior.time<ttl) return prior.data;
+  const data=await getJSON(url,signal);
+  if (data?.hourly?.time?.length) {
+    cache.set(url.href,{data,time:Date.now()});
+    if (cache.size>10) cache.delete(cache.keys().next().value);
+  }
+  return data;
+}
+
+$('radiation-load').addEventListener('click',async ()=>{
+  if (!point) return;
+  const button=$('radiation-load');
+  radiation?.abort();
+  const controller=new AbortController();
+  radiation=controller;
+  button.disabled=true;
+  const state=$('radiation-status');
+  state.textContent='Načítám satelitní odhady…';
+  const date=offset=>new Date(Date.now()-offset*86400000).toISOString().slice(0,10);
+  const fields=['shortwave_radiation','direct_radiation','diffuse_radiation','direct_normal_irradiance',
+    'global_tilted_irradiance','shortwave_radiation_clear_sky','sunshine_duration'];
+  const url=new URL('https://satellite-api.open-meteo.com/v1/archive');
+  url.search=new URLSearchParams({latitude:point.latitude,longitude:point.longitude,timezone:'GMT',
+    start_date:date(2),end_date:date(1),hourly:fields.join(','),tilt:0});
+  try {
+    const {hourly,hourly_units}=await cachedPoint(radiationCache,url,controller.signal,3600000);
+    if (controller.signal.aborted) return;
+    if (!Array.isArray(hourly?.time) || !hourly.shortwave_radiation?.some(Number.isFinite) ||
+        hourly_units?.shortwave_radiation!=='W/m²') throw new Error('Radiation unavailable');
+    const daily=new Map();
+    hourly.time.forEach((time,index)=>{
+      const day=time.slice(0,10);
+      if (!daily.has(day)) daily.set(day,[]);
+      daily.get(day).push(hourly.shortwave_radiation[index]);
+    });
+    state.textContent='Družicový odhad · denní globální záření '+[...daily].map(([day,values])=>{
+      const sum=values.length===24 ? total(values) : null;
+      return day+' '+n(sum===null ? null : sum/1000,'kWh/m²');
+    }).join(' · ');
+    table('radiation',['Čas UTC','Globální','Přímé','Difuzní','Přímé normálové','Sklon 0°','Jasná obloha','Svit (min)'],
+      hourly.time.map((time,i)=>[time.replace('T',' '),...fields.map(key=>{
+        const unit=key==='sunshine_duration' ? 's' : 'W/m²';
+        const value=hourly_units?.[key]===unit ? hourly[key]?.[i] : null;
+        return key==='sunshine_duration' ? n(Number.isFinite(value) ? value/60 : null) : n(value,'W/m²');
+      })]));
+  } catch {
+    if (!controller.signal.aborted) {
+      $('radiation').replaceChildren();
+      state.textContent='Družicový odhad pro polohu a termín není dostupný.';
+    }
+  } finally {if (radiation===controller) button.disabled=false;}
 });
 
 function defaults() {

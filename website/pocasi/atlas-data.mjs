@@ -1,10 +1,12 @@
 const areaNames = ['world','europe','czechia'];
 
 export function validateAtlas(data, config) {
+  const adaptive = data?.timelineVersion===2;
   if (!data || !/^\d{8}T\d{6}Z$/.test(data.version) || !Number.isFinite(Date.parse(data.created)) ||
-      !Array.isArray(data.times) || data.times.length !== 9 ||
+      !Array.isArray(data.times) || (adaptive ? data.times.length<2 || data.times.length>24 : data.times.length!==9) ||
       data.times.some((time,index) => typeof time !== 'string' || !Number.isFinite(Date.parse(time)) ||
-        Date.parse(time)-Date.parse(data.times[0]) !== index*10800000) ||
+        (adaptive ? index>0 && (Date.parse(time)<=Date.parse(data.times[index-1]) || Date.parse(time)-Date.parse(data.times[index-1])>21600000) :
+          Date.parse(time)-Date.parse(data.times[0]) !== index*10800000)) ||
       !Array.isArray(data.layers) || !data.layers.length || data.layers.some(layer => !Object.hasOwn(config,layer))) {
     throw new Error('Invalid map snapshot');
   }
