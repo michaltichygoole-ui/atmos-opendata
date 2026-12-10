@@ -41,8 +41,8 @@ async function interceptObserved(page) {
     : route.fulfill({body:overlay,contentType:'image/png'}));
 }
 
-async function interceptAtlas(page,central=false) {
-  const now = Date.now();
+async function interceptAtlas(page,central=false,stale=false) {
+  const now = Date.now() - (stale ? 48*3600000 : 0);
   if (process.env.ATMOS_LIVE_ATLAS === '1') return;
   await page.route('**/data/atlas/**',route => {
     const path = new URL(route.request().url()).pathname;
@@ -233,6 +233,22 @@ async function intercept(page) {
       assert.equal(await page.locator('#city-weather button').count(),0);
       await page.close();
       console.log('Central catalogue, binary point values, regional cities and marine map passed');
+      const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ'});
+      await intercept(expired);
+      await interceptAtlas(expired,false,true);
+      await expired.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
+      await expired.goto(url+'&layer=temperature');
+      await expired.locator('#atlas-status').getByText(/Zastaralá data/).waitFor();
+      await expired.locator('#atlas-now').click();
+      await expired.locator('#atlas-status').getByText(/Aktuální mapová vrstva zatím není dostupná/).waitFor();
+      assert.equal(await expired.locator('#atlas-valid').textContent(),'');
+      await expired.locator('#atlas-step').evaluate(node=>{
+        node.value='1';
+        node.dispatchEvent(new Event('change'));
+      });
+      await expired.locator('#atlas-status').getByText(/Zastaralá data/).waitFor();
+      await expired.close();
+      console.log('Expired Now selection clears the raster and leaves historical frames browseable');
     }
   } finally {await browser.close();}
   const fallback = await chromium.launch({...settings,args:['--no-sandbox','--disable-webgl']});
