@@ -2,6 +2,14 @@ name: Publish central weather and catalog
 on:
   push:
     branches: [main]
+    paths:
+      - 'website/**'
+      - 'registry/**'
+      - 'schemas/**'
+      - 'scripts/build.py'
+      - 'scripts/central_pipeline.py'
+      - 'scripts/refresh_atlas.py'
+      - 'scripts/refresh_marine.py'
   schedule:
     - cron: '37 2,5,8,11,14,17,20,23 * * *'
   workflow_dispatch:
@@ -15,9 +23,14 @@ on:
         type: choice
         options: [economy, balanced, extended]
         default: balanced
+      reuse_run:
+        description: Optional repository run ID of the Pages artifact matching the current public generation
+        type: string
+        default: ''
 permissions:
   contents: read
   pages: read
+  actions: read
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish && format('atmos-pages-preview-{0}', github.ref) || 'atmos-pages' }}
   cancel-in-progress: false
@@ -26,8 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
-      publish: ${{ steps.reuse.outputs.publish || steps.central.outputs.publish }}
-      generation: ${{ steps.reuse.outputs.generation || steps.central.outputs.generation }}
+      publish: ${{ steps.import.outputs.publish || steps.reuse.outputs.publish || steps.central.outputs.publish }}
+      generation: ${{ steps.import.outputs.generation || steps.reuse.outputs.generation || steps.central.outputs.generation }}
     steps:
       - uses: actions/checkout@v4
       - name: Check provider revisions and capacity
@@ -35,12 +48,14 @@ jobs:
         env:
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           MODE: ${{ inputs.mode || 'balanced' }}
+          REUSE_RUN: ${{ inputs.reuse_run }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           args=(--base-url "$BASE_URL" --mode "$MODE" --plan atlas-plan.json)
           if [[ "$EVENT_NAME" == schedule ]]; then args+=(--scheduled); fi
           if [[ "$EVENT_NAME" == push ]]; then args+=(--reuse-site); fi
           if [[ "$MODE" == extended ]]; then args+=(--site-mib 140); fi
+          if [[ -n "$REUSE_RUN" ]]; then args+=(--published-only); fi
           python3 scripts/adaptive_weather.py "${args[@]}"
       - uses: actions/cache/restore@v4
         id: published-cache
@@ -49,7 +64,7 @@ jobs:
           path: .atlas-release-cache
           key: atlas-release-v1-${{ steps.plan.outputs.reuse }}
       - uses: actions/cache/restore@v4
-        if: steps.plan.outputs.build == 'true' && steps.published-cache.outputs.cache-hit != 'true'
+        if: steps.plan.outputs.build == 'true' && steps.published-cache.outputs.cache-hit != 'true' && inputs.reuse_run == ''
         with:
           path: .atlas-encoding-cache
           key: atlas-webp-v1-${{ github.run_id }}-${{ github.run_attempt }}
@@ -65,10 +80,25 @@ jobs:
           fi
           python3 scripts/build.py --base-url "$BASE_URL" --probe-origin "$REPO_URL" --previous-health previous.json
           node --check dist/app.js
+      - uses: actions/download-artifact@v4
+        if: inputs.reuse_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.reuse_run }}
+          name: github-pages
+          path: .atlas-import
+      - name: Verify and restore the currently published weather from its Pages artifact
+        id: import
+        if: inputs.reuse_run != ''
+        run: |
+          python3 scripts/reuse_pages_weather.py .atlas-import/artifact.tar dist atlas-plan.json
+          generation="$(python3 -c 'import json;print(json.load(open("dist/api/v2/manifest.json"))["generation"])')"
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+          echo "generation=$generation" >> "$GITHUB_OUTPUT"
       - name: Reuse the published atlas for a site-only change
         id: reuse
         continue-on-error: true
-        if: steps.published-cache.outputs.cache-hit == 'true'
+        if: steps.published-cache.outputs.cache-hit == 'true' && inputs.reuse_run == ''
         env:
           GENERATION: ${{ steps.plan.outputs.reuse }}
         run: |
@@ -82,7 +112,7 @@ jobs:
           echo "generation=$GENERATION" >> "$GITHUB_OUTPUT"
       - name: Collect, encode and validate one central weather generation
         id: central
-        if: steps.plan.outputs.build == 'true' && steps.reuse.outputs.publish != 'true'
+        if: steps.plan.outputs.build == 'true' && steps.reuse.outputs.publish != 'true' && inputs.reuse_run == ''
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
@@ -99,7 +129,7 @@ jobs:
         if: failure()
         run: echo "Weather preparation failed. Production retains its last published generation." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
-        if: steps.central.outputs.publish == 'true' || steps.reuse.outputs.publish == 'true'
+        if: steps.central.outputs.publish == 'true' || steps.reuse.outputs.publish == 'true' || steps.import.outputs.publish == 'true'
         with:
           path: dist
       - uses: actions/cache/save@v4

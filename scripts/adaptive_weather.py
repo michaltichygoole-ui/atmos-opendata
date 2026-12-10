@@ -91,12 +91,13 @@ def main():
     parser.add_argument('--site-mib',type=int,default=POLICY['budget']['siteMiB'])
     parser.add_argument('--scheduled',action='store_true')
     parser.add_argument('--reuse-site',action='store_true')
+    parser.add_argument('--published-only',action='store_true')
     parser.add_argument('--plan',type=Path,required=True)
     args=parser.parse_args()
     clock=time.perf_counter()
     now=time.time()
     previous,_=read(args.base_url.rstrip('/')+'/api/v2/manifest.json')
-    source_marks=markers()
+    source_marks={} if args.published_only else markers()
     mode=choose_mode(args.mode,args.site_mib)
     algorithm=recipe()
     reason=decision(previous,source_marks,mode,algorithm,now,args.scheduled)
@@ -106,7 +107,7 @@ def main():
               re.fullmatch(r'\d{8}T\d{6}Z',generation) and prior.get('recipe')==algorithm and
               prior.get('mode')==mode and timestamp(previous.get('expiresAt'))-now>3*3600)
     state={'mode':mode,'requestedMode':args.mode,'recipe':algorithm,'sourceMarkers':source_marks,
-           'decision':reason,'budgetMiB':args.site_mib,'metadataRequests':1+len(SOURCES),
+           'decision':reason,'publishedGeneration':generation,'budgetMiB':args.site_mib,'metadataRequests':1 if args.published_only else 1+len(SOURCES),
            'metadataSeconds':round(time.perf_counter()-clock,3)}
     message=json.dumps(state,ensure_ascii=False)
     args.plan.write_text(message)
