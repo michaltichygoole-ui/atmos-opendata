@@ -230,7 +230,7 @@ async function intercept(page) {
       await page.locator('#atlas-library > summary').click();
       await page.locator('#atlas-layer').selectOption('wave-height');
       await page.locator('#atlas-status').getByText(/Open-Meteo Marine/).waitFor();
-      assert.equal(await page.locator('#city-weather button').count(),0);
+      await page.locator('#city-weather button').first().waitFor({state:'detached'});
       await page.close();
       console.log('Central catalogue, binary point values, regional cities and marine map passed');
       const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ'});
