@@ -1,3 +1,4 @@
+import {currentFrame,generationState} from './freshness.mjs';
 import {areasAtZoom,binaryGrid,firstFrame,nearestValue,regionalTiles,validateAtlas} from './atlas-data.mjs';
 import {layerLibrary} from './layer-library.mjs';
 import {windAnimation} from './atlas-wind.mjs';
@@ -25,6 +26,7 @@ function timestamp(date) {
 }
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let config, manifest, library, atlasRequest, playback = false, timer, activeAreas = '';
+let noCurrent = false;
 let displayed, currentIndex = 0, forecastIndex = 0, observed = [], observationKey = '';
 const observedLayers = new Set(['radar','precip-now','imerg','viirs']);
 const layerFavorites = new Set((readStorage('atmos-layer-favorites',[]) ?? []).filter?.(id=>typeof id==='string') ?? []);
@@ -96,9 +98,10 @@ function legend(id, overlay, isobars) {
 }
 
 function describe(data,selected,id=layer.value) {
-  const age = Date.now()-Date.parse(data.created);
-  const old = age > 12*3600000 || Date.parse(data.times[selected]) < Date.now();
-  return [isMarine(id) ? data.marine.model : data.model, t(old ? 'atlasPast' : 'atlasPrediction'),
+  const now=Date.now();
+  const old = Date.parse(data.times[selected]) < now-90*60000;
+  const state = old ? 'stale' : generationState(data,now);
+  return [isMarine(id) ? data.marine.model : data.model, t(old ? 'atlasPast' : 'atlasPrediction'), t('fresh_'+state),
     t('atlasSnapshot') + ' ' + timestamp(new Date(data.created)),
     isMarine(id) ? '10° · '+t('marineOffshore') : '10° · ' + t('atlasEurope') + ' 1° · ' + t('atlasCzechia') + ' 0.25°'].join(' · ');
 }
@@ -149,7 +152,10 @@ function showObservationFrame(frame) {
   const daily = frame.images[0]?.area==='viirs';
   $('valid').textContent = daily ? utcDay(frame.time) : timestamp(new Date(frame.time));
   step.setAttribute('aria-valuetext',$('valid').textContent);
-  $('status').textContent = t(daily ? 'opticalSatelliteTime' : 'observationTime');
+  const fresh = frame.images.some(tile=>currentFrame([tile.time],
+    tile.area==='chmi' || tile.area==='canada' ? 'radar' : tile.area)>=0);
+  $('status').textContent = t(daily ? 'opticalSatelliteTime' : 'observationTime')+
+    (fresh ? '' : ' · '+t('fresh_stale'));
 }
 function observationView() {
   if (layer.value==='viirs') return 'daily';
@@ -158,7 +164,7 @@ function observationView() {
     ...(layer.value==='imerg' ? ['imerg'] : [])].join(',');
 }
 
-async function observe(id, requestedTime, controller) {
+async function observe(id, requestedTime, controller, live) {
   const {signal} = controller;
   const key = id + ':' + observationView();
   if (observationKey!==key || !observed.length) {
@@ -174,6 +180,17 @@ async function observe(id, requestedTime, controller) {
   step.max = Math.max(0,observed.length-1);
   step.value = Math.max(0,currentIndex);
   $('speed').disabled = play.disabled = step.disabled = observed.length<2;
+  if (live) {
+    const now = Date.now();
+    const eligible = observed.map(frame=>frame.images.some(tile=>
+      currentFrame([tile.time],tile.area==='chmi' || tile.area==='canada' ? 'radar' : tile.area,now)>=0)
+        ? frame.time : NaN);
+    const kind = id==='viirs' ? 'viirs' : id==='radar' ? 'radar' : 'imerg';
+    const match = currentFrame(eligible,kind,now);
+    if (match<0) { showMissingNow(observed.at(-1)?.time); return; }
+    currentIndex = match;
+    step.value = match;
+  }
   const frame = observed[currentIndex];
   if (!frame) {
     if (displayed?.id !== id) {map.setWeather([],0); displayed=undefined;}
@@ -209,8 +226,24 @@ function syncControls(id) {
   for (const button of $('chips').children) button.setAttribute('aria-pressed',String(button.value === id));
 }
 
-async function render(index = currentIndex) {
+function showMissingNow(last) {
+  noCurrent = true;
+  atlasRequest?.abort();
+  sampleRequest?.abort();
+  displayed=undefined;
+  map.setWeather([],0);
+  wind();
+  document.dispatchEvent(new CustomEvent('atmos:map-time',{detail:null}));
+  document.dispatchEvent(new CustomEvent('atmos:atlas-frame',{detail:null}));
+  $('legend').replaceChildren();
+  $('valid').textContent='';
+  document.getElementById('atlas-map-sample').textContent='';
+  $('status').textContent=t('fresh_nowMissing')+(last ? ' · '+t('fresh_last')+' '+timestamp(new Date(last)) : '');
+}
+
+async function render(index = currentIndex, live = false) {
   if (!map || !config) return;
+  noCurrent = false;
   atlasRequest?.abort();
   sampleRequest?.abort();
   const controller = new AbortController();
@@ -227,10 +260,11 @@ async function render(index = currentIndex) {
     document.dispatchEvent(new CustomEvent('atmos:map-time',{detail:null}));
     document.dispatchEvent(new CustomEvent('atmos:atlas-frame',{detail:null}));
     wind();
-    try {await observe(id,Date.parse(query.get('time')),controller);}
+    try {await observe(id,Date.parse(query.get('time')),controller,live);}
     catch {
       if (!signal.aborted) {
         pause();
+        if (live) {showMissingNow(observed.at(-1)?.time);return;}
         if (displayed?.id===id) {currentIndex=displayed.index;step.value=currentIndex;}
         else {map.setWeather([],0);displayed=undefined;$('legend').replaceChildren();$('valid').textContent='';}
         $('status').textContent=t(displayed ? 'atlasRetained' : 'observationUnavailable');
@@ -306,6 +340,7 @@ async function render(index = currentIndex) {
   } catch {
     if (signal.aborted) return;
     pause();
+    if (live) {showMissingNow(manifest.times.at(-1));return;}
     $('status').textContent = t(displayed ? 'atlasRetained' : 'atlasUnavailable');
     if (displayed) {
       currentIndex = displayed.index;
@@ -388,10 +423,32 @@ $('favorite').addEventListener('click',()=>{
   quickLayers();
   syncControls(id);
 });
-$('now').addEventListener('click',()=>{
+$('now').addEventListener('click',async ()=>{
   pause();
-  if (observedLayers.has(layer.value)) render(Math.max(0,observed.length-1));
-  else if (manifest && layer.value!=='none') render(firstFrame(manifest.times,Date.now()));
+  if (observedLayers.has(layer.value)) render(Math.max(0,observed.length-1),true);
+  else if (manifest && layer.value!=='none') {
+    const index = currentFrame(manifest.times,'forecast');
+    if (index>=0) {render(index,true);return;}
+    const currentLayer=layer.value;
+    showMissingNow(manifest.times.at(-1));
+    try {
+      const url=new URL('../api/v2/manifest.json',location.href);
+      url.searchParams.set('check',String(Math.floor(Date.now()/60000)));
+      const latest=await getJSON(url,undefined,{cache:'no-cache'});
+      if (!noCurrent || layer.value!==currentLayer || latest.schemaVersion!==2 ||
+          latest.generation<=manifest.version ||
+          currentFrame(latest.atlasSnapshot?.times ?? [],'forecast')<0) return;
+      const view=new URL(location.href);
+      view.searchParams.delete('time');
+      view.searchParams.set('layer',currentLayer);
+      if (point) {
+        view.searchParams.set('lat',point.latitude);
+        view.searchParams.set('lon',point.longitude);
+      }
+      view.searchParams.set('zoom',map.zoom());
+      location.replace(view);
+    } catch { /* The public status remains visible when the provider is unavailable. */ }
+  }
 });
 $('isobars').addEventListener('change',()=>{pause();render();});
 $('coverage').addEventListener('change',drawCoverage);
@@ -418,7 +475,7 @@ $('utc').addEventListener('click',()=>{
   }
 });
 setInterval(()=>{
-  if (document.hidden || playback || layer.value==='viirs' || !observedLayers.has(layer.value) ||
+  if (noCurrent || document.hidden || playback || layer.value==='viirs' || !observedLayers.has(layer.value) ||
       (observed.length && currentIndex!==observed.length-1)) return;
   observationKey='';
   query.delete('time');
@@ -427,6 +484,7 @@ setInterval(()=>{
 document.addEventListener('visibilitychange',() => {if (document.hidden) pause();});
 document.addEventListener('atmos:units',() => {if (displayed && !displayed.observation) legend(displayed.id,displayed.overlay,displayed.isobars);});
 map?.on('moveend',() => {
+  if (noCurrent) return;
   if (observedLayers.has(layer.value)) {
     if (observationKey!==layer.value+':'+observationView()) {pause();render();}
   } else if (manifest && layer.value !== 'none' && forecastTiles(layer.value,currentIndex).map(tile=>tile.area).join(',') !== activeAreas) {pause();render();}
@@ -445,7 +503,7 @@ async function init() {
     async function atlasManifest() {
       const directory = new URL('../api/v2/',location.href);
       try {
-        const index = await getJSON(new URL('manifest.json',directory),controller.signal);
+        const index = await getJSON(new URL('manifest.json',directory),controller.signal,{cache:'no-cache'});
         const remote = new URL(index.atlas,directory);
         if (index.schemaVersion!==2 || remote.href!==new URL('manifest.json',base).href ||
             !/^\d{8}T\d{6}Z$/.test(index.generation)) throw new Error('Invalid central catalogue');
@@ -453,7 +511,7 @@ async function init() {
         if (result.version!==index.generation) throw new Error('Mismatched central generation');
         return result;
       } catch {
-        return getJSON(new URL('manifest.json',base),controller.signal);
+        return getJSON(new URL('manifest.json',base),controller.signal,{cache:'no-cache'});
       }
     }
     const [colors,data] = await Promise.allSettled([

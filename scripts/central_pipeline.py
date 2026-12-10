@@ -200,6 +200,7 @@ def main():
     if output := os.environ.get('GITHUB_OUTPUT'):
         with open(output,'a') as stream:
             print('publish=true',file=stream)
+            print("generation="+json.loads((atlas/"manifest.json").read_text())["version"],file=stream)
 
 
 if __name__=='__main__':
