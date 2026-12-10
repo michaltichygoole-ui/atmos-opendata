@@ -32,3 +32,7 @@ Výpočty a stav mapy pokrývají Python a Node testy. Regrese porovnává čas 
 /api/v2/agro/catalog.json je aditivní statické schéma s verzí 1, zdrojem, licencí, jednotkami, profily a pravidly výchozích činností. Android může katalog použít spolu s atlasem API v2. Výpočty jsou izolované ve website/agro/engine.mjs, jejich rovnice zveřejňuje stránka metodik. Soukromá místa a GeoJSON mají klientský formát a nepřepisují sdílený katalog. [Flutter kontrakt](FLUTTER_INTEGRATION.md)
 
 Otevřené jsou další obory, víc hospodářství a mapové kreslení, KML/GPX a LPIS, sezonní fenologie, senzory a půdní databáze, choroby, speciální indexy pro další zvířata, satelitní vegetace, ansámbly a upozornění. Vyžadují další datový zdroj, metodiku nebo klientskou implementaci. Uživatelský Agro web je v češtině s metrickými jednotkami. Statický profesní katalog obsahuje také anglické názvy. Instalace na fyzickém telefonu a nativní Android integrace nebyly součástí tohoto ověření.
+
+## Změřený rozpočet
+
+Ověřovací sběr stahoval 5 078 080 B atmosférických a 980 996 B oceánských odpovědí. Sběr včetně prodlev trval 452 sekund, vykreslení a kontrola 113 sekund. Celý připravený web měl přibližně 99,2 MB. To zahrnuje kompatibilní PNG i WebP. Nové stránky Agro a Stav dat jsou statické a automatizace dál používá veřejný běžec bez placeného serveru. Viz též dlouhodobý rozpočet a podmínky [Central Weather Engine](CENTRAL_WEATHER_ENGINE.md).
