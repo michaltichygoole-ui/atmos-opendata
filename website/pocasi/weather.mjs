@@ -158,7 +158,7 @@ if (mapView) {
   }
   mapView.on('move',positionExternal);
   new MutationObserver(()=>{
-    for (const id of ['base-land','base-water','base-roads']) {
+    for (const id of ['base-land','base-water','base-roads','base-major-names','base-local-names','base-food','base-amenities']) {
       const current = basemapStyle().layers.find(layer=>layer.id===id);
       if (mapView.getLayer(id)) for (const [key,value] of Object.entries(current.paint)) mapView.setPaintProperty(id,key,value);
     }

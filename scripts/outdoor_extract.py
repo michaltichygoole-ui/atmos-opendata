@@ -1,6 +1,7 @@
 """Build route-member geometries from a regional OSM extract."""
 from collections import Counter, defaultdict
 from datetime import datetime
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -141,6 +142,22 @@ def extract(pbf, directory):
         locations.ignore_errors()
         with osmium.io.Reader(str(pbf)) as reader:
             osmium.apply(reader, locations, geometry)
+        route_styles = {
+            ref: (ZOOMS.get(tags.get('network'), 11), marking(tags))
+            for ref, (tags, _) in relations.routes.items()
+        }
+
+        @lru_cache(maxsize=4096)
+        def way_lanes(member):
+            ordered = sorted(ways[member], key=lambda route: (route not in relations.parents, route))
+            lanes = {}
+            for level in (6, 7, 9, 11):
+                colors = list(dict.fromkeys(color for route in ordered
+                                            if route_styles[route][0] <= level
+                                            for color in route_styles[route][1]))
+                lanes[level] = {color: i - (len(colors) - 1) / 2 for i, color in enumerate(colors)}
+            return lanes
+
         count = Counter()
         for ref, (tags, direct) in relations.routes.items():
             properties = dict(tags, osm_id=str(ref))
@@ -162,19 +179,13 @@ def extract(pbf, directory):
                 if member in seen:
                     continue
                 seen.add(member)
-                ordered = sorted(ways[member], key=lambda route: (route not in relations.parents, route))
-                zoom = ZOOMS.get(tags.get('network'), 11)
-                colors = marking(tags)
-                # Center each visible zoom tier independently so absent local routes do not leave gaps.
-                for color_index, color in enumerate(colors):
+                zoom, colors = route_styles[ref]
+                # All matching colors use the same lane. Keep each route feature selectable.
+                for color in colors:
                     tile_props = dict(properties, **attributes, way_id=str(member), color=color)
-                    for level in (6, 7, 9, 11):
-                        eligible = [r for r in ordered if ZOOMS.get(relations.routes[r][0].get('network'), 11) <= level]
-                        if ref not in eligible:
-                            continue
-                        before = sum(len(marking(relations.routes[r][0])) for r in eligible[:eligible.index(ref)])
-                        total = sum(len(marking(relations.routes[r][0])) for r in eligible)
-                        tile_props[f'lane{level}'] = before + color_index - (total - 1) / 2
+                    for level, lanes in way_lanes(member).items():
+                        if zoom <= level:
+                            tile_props[f'lane{level}'] = lanes[color]
                     feature(output, 'hiking', 'MultiLineString', parts, tile_props, zoom)
                 count['ways'] += 1
             if not segments:

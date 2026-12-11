@@ -1,11 +1,37 @@
+import {language} from './i18n.mjs';
+
 const features = 'openmaptiles';
+const name = ['coalesce',['get','name:'+language],['get','name_'+language],['get','name'],['get','name:latin'],''];
+const primaryRoads = ['trunk','primary','secondary','tertiary'];
+const localRoads = ['minor','service','track','path'];
+const food = ['restaurant','cafe','fast_food','pub','bar','biergarten'];
+const amenities = [...food,'hotel','hostel','shelter','drinking_water','toilets','supermarket','convenience','pharmacy'];
+
+function roadNames(id,classes,minzoom,paint) {
+  return {id,type:'symbol',source:features,'source-layer':'transportation_name',minzoom,
+    filter:['all',['match',['get','class'],classes,true,false],['!=',name,'']],
+    layout:{'symbol-placement':'line','symbol-spacing':230,'text-field':name,'text-font':['Noto Sans Regular'],
+      'text-size':11,'text-padding':4,'text-max-angle':40},paint};
+}
+
+function pointNames(id,classes,minzoom,paint) {
+  return {id,type:'symbol',source:features,'source-layer':'poi',minzoom,
+    filter:['all',['!=',name,''],['any',['match',['get','class'],classes,true,false],
+      ['match',['get','subclass'],classes,true,false]]],
+    layout:{'text-field':['concat','• ',name],'text-font':['Noto Sans Regular'],'text-size':11,'text-padding':5,
+      'text-variable-anchor':['top','bottom','left','right'],'text-radial-offset':.35,
+      'symbol-sort-key':['coalesce',['get','rank'],99]},paint};
+}
 
 export function basemapStyle() {
   const dark = document.documentElement.dataset.theme ?
     document.documentElement.dataset.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const roadPaint={'text-color':dark ? '#e5eceb' : '#263f43',
+    'text-halo-color':dark ? '#213236' : '#f6f7ee','text-halo-width':1.4};
+  const poiPaint={...roadPaint,'text-color':dark ? '#ffddab' : '#673c1f'};
   return {version:8,
     glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources:{[features]:{type:'vector',url:'https://tiles.openfreemap.org/planet',maxzoom:5,
+    sources:{[features]:{type:'vector',url:'https://tiles.openfreemap.org/planet',
       attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}},
     layers:[
       {id:'base-land',type:'background',paint:{'background-color':dark ? '#223334' : '#e3e9d8'}},
@@ -21,5 +47,9 @@ export function basemapStyle() {
           'text-size':['interpolate',['linear'],['zoom'],3,11,11,13], 'text-padding':4,
           'symbol-sort-key':['coalesce',['get','rank'],9]},
         paint:{'text-color':'#eaf9f4','text-halo-color':'#173037','text-halo-width':1.4}},
+      roadNames('base-major-names',primaryRoads,13,roadPaint),
+      roadNames('base-local-names',localRoads,15,roadPaint),
+      pointNames('base-food',food,15,poiPaint),
+      pointNames('base-amenities',amenities.filter(kind=>!food.includes(kind)),16,poiPaint),
     ]};
 }

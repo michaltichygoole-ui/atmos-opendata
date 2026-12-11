@@ -36,7 +36,7 @@ class OutdoorTests(unittest.TestCase):
         <relation id="21"><member type="way" ref="11" role=""/><member type="node" ref="1" role="guidepost"/>
         <tag k="type" v="route"/><tag k="route" v="hiking"/><tag k="network" v="nwn"/><tag k="colour" v="red"/></relation>
         <relation id="22"><member type="way" ref="11" role="alternative"/><tag k="type" v="route"/>
-        <tag k="route" v="foot"/><tag k="network" v="lwn"/><tag k="colour" v="blue;yellow"/></relation>
+        <tag k="route" v="foot"/><tag k="network" v="lwn"/><tag k="colour" v="red;blue;yellow"/></relation>
         </osm>'''
         with tempfile.TemporaryDirectory() as name:
             path = Path(name)
@@ -56,7 +56,11 @@ class OutdoorTests(unittest.TestCase):
             features = [json.loads(row) for row in (path / 'out/features.ndjson').read_text().splitlines()]
             self.assertEqual(features[0]['properties']['relations'], '21')
             self.assertEqual(features[0]['properties']['destination'], 'Hill')
-            self.assertEqual(sorted(f['properties']['lane11'] for f in features[1:]), [-1, 0, 1])
+            self.assertEqual(sorted(f['properties']['lane11'] for f in features[1:]), [-1, -1, 0, 1])
+            shared = [f['properties'] for f in features[1:] if f['properties']['color'] == '#d63844']
+            self.assertEqual({props['osm_id'] for props in shared}, {'21', '22'})
+            self.assertEqual({props['lane11'] for props in shared}, {-1})
+            self.assertEqual([props['lane7'] for props in shared if 'lane7' in props], [0])
 
     def test_integrity_keeps_a_previous_package(self):
         with tempfile.TemporaryDirectory() as name:
