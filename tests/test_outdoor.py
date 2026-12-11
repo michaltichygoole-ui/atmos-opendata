@@ -4,12 +4,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
 import zipfile
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from outdoor_extract import extract, marking, route_members
 from outdoor_tiles import digest, write_json
-from publish_outdoor import due, registry, restore, validator
+from publish_outdoor import download_source, due, prepare, registry, restore, validator
 
 
 class OutdoorTests(unittest.TestCase):
@@ -80,12 +82,89 @@ class OutdoorTests(unittest.TestCase):
                 restore(archive, path / 'broken', record)
             self.assertEqual(tile.read_bytes(), b'original')
 
+    def test_failed_region_refresh_keeps_the_verified_previous_release(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            old = path / 'old'
+            tile = old / 'tiles/6/1/1.pbf.gz'
+            tile.parent.mkdir(parents=True)
+            tile.write_bytes(b'old tile')
+            write_json(old / 'region.json', {})
+            write_json(old / 'inventory.json', {'tiles/6/1/1.pbf.gz': {'bytes': 8, 'sha256': digest(tile)}})
+            archive = path / 'old.zip'
+            with zipfile.ZipFile(archive, 'w') as bundle:
+                for file in old.rglob('*'):
+                    if file.is_file():
+                        bundle.write(file, file.relative_to(old))
+
+            now = datetime.now(timezone.utc).isoformat()
+            version = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+            region = dict(region_id='czech-republic', region_name='Czech Republic', bounding_box=[12, 48, 19, 51],
+                          source_url='https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf',
+                          interval_days=7, coverage_status='available')
+            manifest = {
+                'schema_version': 1, 'dataset_version': 'a' * 16, 'generated_at': now, 'published_at': now,
+                'clients': {'web': 1, 'android': 1}, 'attribution': '© OpenStreetMap contributors', 'license': 'ODbL-1.0',
+                'regions': [dict(region, schema_version=1, dataset_version=version, source_updated_at=now,
+                                 generated_at=now, published_at=now, next_expected_update=now, minzoom=6, maxzoom=11,
+                                 file_size=8, checksum=digest(old / 'inventory.json'), data_format='mvt-xyz-gzip',
+                                 package='https://github.com/example/repo/releases/download/outdoor-data-v1/old.zip',
+                                 bundle_size=archive.stat().st_size, bundle_sha256=digest(archive),
+                                 feature_count={'routes': 1, 'signs': 1}, processing_seconds=10,
+                                 attribution='© OpenStreetMap contributors', license='ODbL-1.0')],
+            }
+            def read(url, limit, missing=False):
+                if url.endswith('manifest.json'):
+                    return json.dumps(manifest).encode()
+                if url.endswith('regions.json'):
+                    return json.dumps({'schema_version': 1, 'regions': [region]}).encode()
+                if url.endswith('index-v1.json'):
+                    raise OSError('provider offline')
+                return None
+
+            def transfer(url, output, limit):
+                output.write(archive.read_bytes())
+
+            args = Namespace(site=path / 'dist', base='https://example.org', repo='example/repo',
+                             region='czech-republic', rotate=False, publish=True, tippecanoe='tippecanoe',
+                             previous_manifest=None)
+            with (patch('publish_outdoor.read_url', side_effect=read),
+                  patch('publish_outdoor.transfer', side_effect=transfer),
+                  patch('publish_outdoor.refresh', side_effect=OSError('provider offline'))):
+                prepare(args)
+            target = args.site / 'outdoor/v1'
+            retained = json.loads((target / 'manifest.json').read_text())['regions'][0]
+            self.assertEqual(retained['coverage_status'], 'partial')
+            self.assertEqual(retained['dataset_version'], version)
+            self.assertEqual(retained['published_at'], now)
+            self.assertEqual((target / 'data/czech-republic' / version / 'tiles/6/1/1.pbf.gz').read_bytes(), b'old tile')
+
+    def test_source_download_resumes_after_partial_transfer(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'source.pbf'
+            def transfer(command, *, check):
+                from subprocess import CompletedProcess
+                self.assertEqual(command[command.index('--continue-at')+1], '-')
+                if not path.exists():
+                    path.write_bytes(b'half')
+                    return CompletedProcess(command, 28)
+                self.assertEqual(path.read_bytes(), b'half')
+                with path.open('ab') as stream:
+                    stream.write(b'done')
+                return CompletedProcess(command, 0)
+            with patch('publish_outdoor.subprocess.run', side_effect=transfer) as curl:
+                with patch('publish_outdoor.time.sleep'):
+                    download_source('https://download.geofabrik.de/test.pbf', path, 100, 8)
+            self.assertEqual(curl.call_count, 2)
+            self.assertEqual(path.read_bytes(), b'halfdone')
+
     def test_region_catalog_and_update_clock(self):
         entries = registry({'features': [{'properties': {
             'id': 'us/vermont', 'name': 'Vermont', 'urls': {'pbf': 'https://download.geofabrik.de/north-america/us/vermont-latest.osm.pbf'}},
             'geometry': {'coordinates': [[[-74, 42], [-71, 45], [-74, 42]]]}}]})
         self.assertEqual(entries[0]['bounding_box'], [-74, 42, -71, 45])
         self.assertEqual(entries[0]['coverage_status'], 'not_available')
+        self.assertEqual(entries[0]['coverage_bounds'], [[-74, 42, -71, 45]])
         now = datetime.now(timezone.utc)
         self.assertTrue(due(None, None, now))
         self.assertFalse(due(None, {'checked_at': (now - timedelta(hours=5)).isoformat()}, now))

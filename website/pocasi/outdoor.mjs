@@ -19,7 +19,8 @@ function element(tag, value) {
 }
 
 async function json(path, signal) {
-  const response = await fetch(new URL(path, root), {signal:signal ?? AbortSignal.timeout(12000)});
+  const timeout=AbortSignal.timeout(12000);
+  const response = await fetch(new URL(path, root), {signal:signal ? AbortSignal.any([signal,timeout]) : timeout});
   if (!response.ok) throw new Error('Outdoor data unavailable');
   if (path.endsWith('.json.gz')) {
     const decoded = response.body.pipeThrough(new DecompressionStream('gzip'));
@@ -140,7 +141,8 @@ export async function activateOutdoor(map, toggle) {
     const decoded=response.body.pipeThrough(new DecompressionStream('gzip'));
     return {data:await new Response(decoded).arrayBuffer()};
   });
-  let selected, controller, regions, style;
+  let selected, controller, regions, style, earthOpacity;
+  const opacity = document.getElementById('atlas-opacity');
   let prefs = {...defaults,...readStorage(settingsKey,{})};
   const inputs = new Map(Object.keys(defaults).map(key=>[key,document.getElementById('outdoor-'+key)]));
   const enabled = ()=>toggle.getAttribute('aria-pressed')==='true';
@@ -161,7 +163,16 @@ export async function activateOutdoor(map, toggle) {
   for (const [key,input] of inputs) input.addEventListener('change',()=>{
     prefs[key]=input.checked; save(); applyPrefs();
   });
-  document.getElementById('outdoor-reset').addEventListener('click',()=>{prefs={...defaults};save();applyPrefs();});
+  function setOpacity(value) {
+    opacity.value=String(value);
+    opacity.dispatchEvent(new Event('input'));
+  }
+  opacity.addEventListener('input',()=>{
+    if (enabled()) {prefs.opacity=opacity.valueAsNumber;save();}
+  });
+  document.getElementById('outdoor-reset').addEventListener('click',()=>{
+    prefs={...defaults};setOpacity(65);save();applyPrefs();
+  });
   closeButton.addEventListener('click',()=>{close();toggle.focus();});
   detail.addEventListener('keydown',event=>{
     if (event.key==='Escape') {event.stopPropagation();close();map?.getCanvas().focus();}
@@ -202,7 +213,8 @@ export async function activateOutdoor(map, toggle) {
   }
   function sync() {
     if (!map || !regions || !map.getLayer('base-places')) return;
-    const visible = regions.filter(region=>relevant(map.getBounds(),region.bounding_box));
+    const bounds = map.getBounds();
+    const visible = regions.filter(region=>(region.coverage_bounds ?? [region.bounding_box]).some(box=>relevant(bounds,box)));
     const wanted = enabled() && map.getZoom()>=6 ? visible : [];
     for (const [id,region] of active) if (!wanted.includes(region)) remove(id);
     for (const region of wanted) install(region);
@@ -211,7 +223,8 @@ export async function activateOutdoor(map, toggle) {
     status.textContent = !visible.length ? out('unavailable') : [
       visible.map(region=>region.region_name).join(', '),
       map.getZoom()<6 ? out('zoom') : '',
-      visible.some(region=>region.coverage_status==='stale') ? out('stale') : '',
+      visible.some(region=>region.coverage_status==='stale' || Date.now()-Date.parse(region.source_updated_at) >
+        (7+(region.interval_days ?? 30))*86400000) ? out('stale') : '',
       visible.some(region=>region.coverage_status==='partial') ? out('partial') : '',
       !navigator.onLine ? out('saved') : '',
     ].filter(Boolean).join(' · ');
@@ -297,7 +310,11 @@ export async function activateOutdoor(map, toggle) {
   }
   function change() {
     panel.hidden=!enabled();
-    if (!enabled()) {
+    if (enabled()) {
+      earthOpacity=opacity.valueAsNumber;
+      if (Number.isFinite(prefs.opacity)) setOpacity(prefs.opacity);
+    } else {
+      if (Number.isFinite(earthOpacity)) setOpacity(earthOpacity);
       close();
       if (map) map.getCanvas().style.cursor='';
     }

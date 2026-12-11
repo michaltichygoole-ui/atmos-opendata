@@ -80,5 +80,10 @@ Výřezy Geofabriku z 10. prosince 2026. Velikosti zahrnují dlaždice a gzip de
 | Vermont | 181 | 152 | 0,93 | 12 |
 | Hokkaidó | 25 | 286 | 0,17 | 12 |
 | Kapverdy | 118 | 19 | 0,58 | 12 |
+| Nový Zéland | 728 | 919 | 8,15 | 12 |
 
-V Česku mělo 700 relací nejméně jednoho chybějícího člena nebo neúplnou geometrii. Prohlížečové ověření se skutečnými MVT zahrnulo Prahu, Český ráj, Krkonoše, Šumavu, Tatry, Vermont, Hokkaidó a Sal. Při místním měření v Chromium dorazila první MVT dlaždice za 1,79–2,38 s. Měřilo se proti lokálnímu sestavení se skutečnými turistickými a meteorologickými soubory a s nahrazenými externími podklady. Rychlost veřejného Pages, plynulost na Androidu a plošné globální pokrytí zůstávají samostatně neověřené.
+V Česku mělo 700 relací nejméně jednoho chybějícího člena nebo neúplnou geometrii. Prohlížečové ověření se skutečnými MVT zahrnulo Prahu, Český ráj, Krkonoše, Šumavu, Tatry, Vermont, Hokkaidó, Sal a Nový Zéland. Při místním měření v Chromium dorazila první MVT dlaždice za 1,79–2,38 s. Měřilo se proti lokálnímu sestavení se skutečnými turistickými a meteorologickými soubory a s nahrazenými externími podklady. Rychlost veřejného Pages, plynulost na Androidu a plošné globální pokrytí zůstávají samostatně neověřené.
+
+U vícedílných výřezů, například Nového Zélandu, nese registr vedle celkové obálky také `coverage_bounds` pro jednotlivé části. Web podle nich aktivuje zdroj i v okolí antimeridiánu.
+
+Test s připraveným českým balíčkem a webem lze zopakovat příkazem `ATMOS_SITE_ROOT=/cesta/k/sestaveni ATMOS_OUTDOOR_REAL=1 node tests/earth-browser.cjs`. Běžná sada testů používá omezené fixture a může běžet i bez regionálních balíčků.

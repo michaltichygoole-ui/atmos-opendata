@@ -102,11 +102,17 @@ def registry(data):
             else:
                 for children in coords:
                     yield from walk(children)
-        coords = list(walk(feature['geometry']['coordinates']))
-        xs, ys = zip(*coords)
+        geometry = feature['geometry']
+        polygons = geometry['coordinates'] if geometry.get('type') == 'MultiPolygon' else [geometry['coordinates']]
+        bounds = []
+        for polygon in polygons:
+            xs, ys = zip(*walk(polygon))
+            bounds.append([min(xs), min(ys), max(xs), max(ys)])
         entries.append(dict(region_id=key, region_name=props['name'], parent=props.get('parent'),
-                            bounding_box=[min(xs), min(ys), max(xs), max(ys)], source_url=url,
-                            interval_days=POLICY['regions'].get(key), coverage_status='not_available'))
+                            bounding_box=[min(box[0] for box in bounds), min(box[1] for box in bounds),
+                                          max(box[2] for box in bounds), max(box[3] for box in bounds)],
+                            coverage_bounds=bounds, source_url=url, interval_days=POLICY['regions'].get(key),
+                            coverage_status='not_available'))
     return sorted(entries, key=lambda item: item['region_id'])
 
 

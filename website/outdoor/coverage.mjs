@@ -46,7 +46,7 @@ try {
       ].entries()) {
         const cell=document.createElement('td');
         if (i===0 && record) {
-          const [w,s,e,n]=record.bounding_box;
+          const [w,s,e,n]=(record.coverage_bounds?.[0] ?? record.bounding_box);
           const link=document.createElement('a');
           link.href=`../pocasi/?mode=outdoor&zoom=8&lat=${(s+n)/2}&lon=${(e+w)/2}&lang=${language}`;
           link.textContent=value;cell.append(link);
