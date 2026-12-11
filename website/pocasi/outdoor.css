@@ -57,3 +57,7 @@
 }
 .outdoor-conditions select {max-width:65%;min-width:0;color:var(--chrome-text);background:#17323a}
 #outdoor-detail h3 {margin:.75rem 0 0;font-size:.81rem}
+#outdoor-panel .outdoor-credit {font-size:.67rem;white-space:nowrap;margin-inline-start:auto}
+@media (max-width:900px) and (min-height:461px) {
+  #outdoor-panel:not([hidden]):not(:has(details[open])) {flex-wrap:wrap}
+}

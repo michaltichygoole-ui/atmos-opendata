@@ -82,7 +82,7 @@ Výřezy Geofabriku z 10. prosince 2026. Velikosti zahrnují dlaždice a gzip de
 | Kapverdy | 118 | 19 | 0,58 | 12 |
 | Nový Zéland | 728 | 919 | 8,15 | 12 |
 
-V Česku mělo 700 relací nejméně jednoho chybějícího člena nebo neúplnou geometrii. Prohlížečové ověření se skutečnými MVT zahrnulo Prahu, Český ráj, Krkonoše, Šumavu, Tatry, Vermont, Hokkaidó, Sal a Nový Zéland. Při místním měření v Chromium dorazila první MVT dlaždice za 1,79–2,38 s. Měřilo se proti lokálnímu sestavení se skutečnými turistickými a meteorologickými soubory a s nahrazenými externími podklady. Rychlost veřejného Pages, plynulost na Androidu a plošné globální pokrytí zůstávají samostatně neověřené.
+V Česku mělo 700 relací nejméně jednoho chybějícího člena nebo neúplnou geometrii. Prohlížečové ověření se skutečnými MVT zahrnulo Prahu, Český ráj, Krkonoše, Šumavu, Tatry, Vermont, Hokkaidó, Sal a Nový Zéland. Rakouské Alpy byly ověřeny na zkušebním ODbL výřezu BBBike pro Innsbruck z 5. prosince 2026 (397 relací, 3 339 objektů, 2,21 MiB). Tento výřez je součástí ověření, produkční rotace používá Geofabrik. Při místním měření v Chromium dorazila první MVT dlaždice za 1,47–2,74 s. Měřilo se proti lokálnímu sestavení se skutečnými turistickými a meteorologickými soubory a s nahrazenými externími podklady. Rychlost veřejného Pages, plynulost na Androidu a plošné globální pokrytí zůstávají samostatně neověřené.
 
 U vícedílných výřezů, například Nového Zélandu, nese registr vedle celkové obálky také `coverage_bounds` pro jednotlivé části. Web podle nich aktivuje zdroj i v okolí antimeridiánu.
 

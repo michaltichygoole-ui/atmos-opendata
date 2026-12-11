@@ -44,7 +44,7 @@ async function interceptObserved(page) {
 async function interceptAtlas(page,central=false,stale=false) {
   const now = Date.now() - (stale ? 48*3600000 : 0);
   if (process.env.ATMOS_LIVE_ATLAS === '1') return;
-  await page.route('**/api/v2/manifest.json',route=>route.fulfill({status:404}));
+  await page.route('**/api/v2/manifest.json*',route=>route.fulfill({status:404}));
   await page.route('**/data/atlas/**',route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('manifest.json')) return route.fulfill({json:{
@@ -246,7 +246,7 @@ async function intercept(page) {
       await page.locator('#city-weather button').first().waitFor({state:'detached'});
       await page.close();
       console.log('Central catalogue, binary point values, regional cities and marine map passed');
-      const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ'});
+      const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ',serviceWorkers:'block'});
       await intercept(expired);
       await interceptAtlas(expired,false,true);
       await expired.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
