@@ -46,7 +46,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 65
     permissions:
       contents: write
       actions: read
@@ -149,7 +149,7 @@ jobs:
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           OUTDOOR_REGION: ${{ inputs.outdoor_region }}
           PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish) }}
-        timeout-minutes: 17
+        timeout-minutes: 32
         run: |
           python3 -m venv "$RUNNER_TEMP/atmos-outdoor"
           "$RUNNER_TEMP/atmos-outdoor/bin/pip" install -r scripts/requirements-outdoor.txt

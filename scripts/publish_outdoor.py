@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -50,12 +51,40 @@ def transfer(url, output, limit, head=False):
                 if len(data) > limit:
                     raise ValueError('Remote file exceeds input budget')
                 output.write(data)
-            return response.headers
+            return response.headers, response.url
     subprocess.run(['curl', '--fail', '--location', '--silent', '--show-error', '--retry', '3',
                     '--retry-delay', '0', '--retry-max-time', '420', '--connect-timeout', '20',
                     '--max-time', '480', '--max-filesize', str(limit), '--proto', '=https',
                     '--proto-redir', '=https', '--output', output.name,
                     '--user-agent', USER_AGENT, url], check=True)
+
+
+def download_source(url, path, limit, expected):
+    """Resume a large immutable extract after a slow connection exhausts one attempt."""
+    deadline = time.monotonic() + 16 * 60
+    for attempt in range(3):
+        length = path.stat().st_size if path.exists() else 0
+        if expected and length == expected:
+            return
+        remaining = int(deadline - time.monotonic())
+        if remaining <= 0:
+            break
+        result = subprocess.run(['curl', '--fail', '--location', '--silent', '--show-error',
+                                 '--connect-timeout', '20', '--max-time', str(min(420, remaining)),
+                                 '--max-filesize', str(limit), '--proto', '=https',
+                                 '--proto-redir', '=https', '--continue-at', '-', '--output', str(path),
+                                 '--user-agent', USER_AGENT, url], check=False)
+        if result.returncode == 0:
+            if not expected or path.stat().st_size == expected:
+                return
+        elif result.returncode == 33:  # Source rejected byte ranges.
+            path.unlink(missing_ok=True)
+        elif result.returncode not in {5, 6, 7, 18, 22, 28, 35, 52, 55, 56, 92}:
+            break
+        if path.exists() and path.stat().st_size > limit:
+            break
+        time.sleep(2**attempt)
+    raise RuntimeError('Geofabrik PBF download did not complete within its retry budget')
 
 
 def registry(data):
@@ -139,15 +168,16 @@ def refresh(region, old, work, tippecanoe):
     md5 = read_url(region['source_url'] + '.md5', 4096).decode().split()[0]
     if not re.fullmatch(r'[0-9a-f]{32}', md5):
         raise ValueError('Invalid provider checksum')
-    headers = transfer(region['source_url'], None, POLICY['max_source_bytes'], head=True)
+    headers, snapshot_url = transfer(region['source_url'], None, POLICY['max_source_bytes'], head=True)
+    if urlparse(snapshot_url).scheme != 'https' or urlparse(snapshot_url).netloc != DOWNLOAD:
+        raise ValueError('Unexpected PBF redirect host')
     if old and md5 == old.get('source_md5'):
         return None
     size = int(headers.get('Content-Length', 0))
     if shutil.disk_usage(work).free < max(size * 3, 4 * 1024**3):
         raise ValueError('Insufficient disk space for regional extract')
     pbf = work / 'source.pbf'
-    with pbf.open('wb') as output:
-        transfer(region['source_url'], output, POLICY['max_source_bytes'])
+    download_source(snapshot_url, pbf, POLICY['max_source_bytes'], size)
     with pbf.open('rb') as stream:
         if hashlib.file_digest(stream, 'md5').hexdigest() != md5:
             raise ValueError('Provider source changed during download or failed integrity check')
@@ -253,6 +283,8 @@ def prepare(args):
             except (OSError, ValueError, subprocess.SubprocessError, RuntimeError) as error:
                 status['state'] = 'failed'
                 print(f'::warning::Outdoor update failed for {selected}: {error}')
+                if args.region and not args.publish:
+                    raise
     for key, record in records.items():
         status = statuses.get(key, {})
         age = now - datetime.fromisoformat(record['source_updated_at'].replace('Z', '+00:00'))
