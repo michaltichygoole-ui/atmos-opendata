@@ -20,6 +20,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = json.loads((ROOT / 'registry/outdoor.json').read_text())
 RELEASE = 'outdoor-data-v1'
+TILE_RECIPE = 'shared-color-lanes-v1'
 KEY = re.compile(r'[a-z0-9]+(?:[/-][a-z0-9]+)*')
 VERSION = re.compile(r'\d{8}T\d{6}Z')
 RELATIVE = re.compile(r'(?:tiles/\d+/\d+/\d+\.pbf\.gz|routes/\d+\.json\.gz)')
@@ -177,7 +178,7 @@ def refresh(region, old, work, tippecanoe):
     headers, snapshot_url = transfer(region['source_url'], None, POLICY['max_source_bytes'], head=True)
     if urlparse(snapshot_url).scheme != 'https' or urlparse(snapshot_url).netloc != DOWNLOAD:
         raise ValueError('Unexpected PBF redirect host')
-    if old and md5 == old.get('source_md5'):
+    if old and md5 == old.get('source_md5') and old.get('tile_recipe') == TILE_RECIPE:
         return None
     size = int(headers.get('Content-Length', 0))
     if shutil.disk_usage(work).free < max(size * 3, 4 * 1024**3):
@@ -187,7 +188,7 @@ def refresh(region, old, work, tippecanoe):
     with pbf.open('rb') as stream:
         if hashlib.file_digest(stream, 'md5').hexdigest() != md5:
             raise ValueError('Provider source changed during download or failed integrity check')
-    props = dict(region, source_md5=md5, source_etag=headers.get('ETag'),
+    props = dict(region, tile_recipe=TILE_RECIPE, source_md5=md5, source_etag=headers.get('ETag'),
                  source_last_modified=headers.get('Last-Modified'), source_bytes=pbf.stat().st_size)
     return build(pbf, props, work, tippecanoe, POLICY['max_region_bytes'])
 

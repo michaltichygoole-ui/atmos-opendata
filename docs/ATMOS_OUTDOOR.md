@@ -87,3 +87,5 @@ V Česku mělo 700 relací nejméně jednoho chybějícího člena nebo neúplno
 U vícedílných výřezů, například Nového Zélandu, nese registr vedle celkové obálky také `coverage_bounds` pro jednotlivé části. Web podle nich aktivuje zdroj i v okolí antimeridiánu.
 
 Test s připraveným českým balíčkem a webem lze zopakovat příkazem `ATMOS_SITE_ROOT=/cesta/k/sestaveni ATMOS_OUTDOOR_REAL=1 node tests/earth-browser.cjs`. Běžná sada testů používá omezené fixture a může běžet i bez regionálních balíčků.
+
+Podklad OpenFreeMap zobrazuje při přiblížení názvy ulic, restaurace, kavárny a další pojmenované objekty podle pokrytí OpenStreetMap. Na společném úseku mají relace stejné barvy společnou čáru. Odlišné barvy zůstávají vedle sebe a jednotlivé relace lze vybrat v detailu.
