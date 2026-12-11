@@ -13,3 +13,7 @@ The browser downloads one layer for the active time and only adds finer rasters 
 ## Atmos Central Weather Engine
 
 Jeden běh GitHub Actions sestaví statický web, odebere omezený objem dat ECMWF IFS a Open-Meteo Marine a připraví validovanou generaci. API v2 propojí web a nativní klienty s konkrétní generací, jejími časy, soubory a kontrolními součty. Web umí otevřít i starší manifest atlasu. Současné API v1 a čtrnáctidenní detail místa zůstávají dostupné. [Datový kontrakt a provoz](CENTRAL_WEATHER_ENGINE.md)
+
+## Atmos Outdoor
+
+Outdoor is a lazy-loaded mode of the same MapLibre map. The Pages workflow assembles regional ODbL vector data and the existing weather generation into one deployment. [Pipeline, contract and Android](ATMOS_OUTDOOR.md)

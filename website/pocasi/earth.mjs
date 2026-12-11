@@ -46,11 +46,13 @@ element('locate').addEventListener('click', () => {
 element('share').addEventListener('click', async () => {
   if (!selected) return;
   const url = new URL(location.pathname, location.origin);
+  const outdoor = document.getElementById('outdoor-mode')?.getAttribute('aria-pressed')==='true';
   url.search = new URLSearchParams({lang:language,lat:selected.latitude.toFixed(5), lon:selected.longitude.toFixed(5),
     zoom:Math.min(18, map?.zoom() ?? 3.5).toFixed(2)});
+  if (outdoor) url.searchParams.set('mode','outdoor');
   document.dispatchEvent(new CustomEvent('atmos:share-view',{detail:url.searchParams}));
   try {
-    if (navigator.share) await navigator.share({title:'Atmos Earth', url:url.href});
+    if (navigator.share) await navigator.share({title:outdoor?'Atmos Outdoor':'Atmos Earth', url:url.href});
     else {await navigator.clipboard.writeText(url.href); element('action-status').textContent = t('copied');}
   } catch (error) {
     if (error.name !== 'AbortError') element('action-status').textContent = t('shareError');

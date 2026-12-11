@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atmos Outdoor</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+body { min-height:100vh }
+main { width:min(940px,calc(100% - 2rem));margin:3rem auto }
+table { width:100%;border-collapse:collapse;font-size:.92rem }
+td,th { padding:.6rem .45rem;text-align:start;border-bottom:1px solid var(--border,#76858b55) }
+label { display:flex;align-items:center;gap:.45rem;flex-wrap:wrap }
+#regions { margin-top:1rem }
+#scroll { overflow:auto }
+</style>
+<script type="module" src="coverage.mjs"></script>
+</head>
+<body>
+<main>
+<a id="map-link" href="../pocasi/?mode=outdoor">Otevřít mapu</a>
+<h1>Atmos Outdoor</h1>
+<p id="summary" role="status">Načítám přehled pokrytí…</p>
+<label><span id="search-label">Najít oblast</span><input id="region-search" type="search" autocomplete="off"></label>
+<div id="scroll"><table id="regions">
+<thead><tr><th>Oblast</th><th>Stav</th><th>Data OSM</th><th>Trasy</th><th>Rozcestníky</th><th>Velikost</th></tr></thead>
+<tbody></tbody>
+</table></div>
+<p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p>
+</main>
+</body>
+</html>

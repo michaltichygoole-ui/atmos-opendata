@@ -22,6 +22,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 LAYERS = json.loads((ROOT / 'website/pocasi/atlas-config.json').read_text())
+NUMERIC_LAYERS = ("temperature", "wind", "rain", "gusts", "snow", "snow-cover")
 FIELDS = tuple(dict.fromkeys([*(layer['field'] for layer in LAYERS.values()), 'wind_direction_10m', 'weather_code']))
 UNITS = {layer['field']: layer['unit'] for layer in LAYERS.values()} | {'wind_direction_10m':'°','weather_code':'wmo code'}
 BATCH = 48
@@ -289,7 +290,7 @@ def snapshots(stamps, rows, out, *, ocean=None, central=False, indices=None, enc
                     values = field[:,:,index-2:index+1].sum(axis=-1) if layer.get('aggregate') == 'total' else field[:,:,index]
                     if not np.any(np.isfinite(values)):
                         raise ValueError(f'No valid values for {area}/{id}/{frame}')
-                    if central and id in {'temperature','wind','rain'}:
+                    if central and id in NUMERIC_LAYERS:
                         (scratch/f'{version}-{area}-{id}-values-{frame}.bin').write_bytes(products.quantize(values,10))
                     surface = interpolate(values,bounds,size,lats,lons)
                     png = paint(surface,layer,fade)
@@ -318,7 +319,7 @@ def snapshots(stamps, rows, out, *, ocean=None, central=False, indices=None, enc
                 manifest['marine'] = render_marine(scratch,version,indices,ocean)
             metrics = products.encode_webp(scratch,encoding_cache,recipe)
             manifest.update(rasterFormat='webp', vectorFormat='int16le',
-                cityCells=cells,numericLayers=['temperature','wind','rain'])
+                cityCells=cells,numericLayers=list(NUMERIC_LAYERS))
         # Publish immutable assets before the pointer to this set.
         for file in scratch.iterdir():
             file.replace(out/file.name)

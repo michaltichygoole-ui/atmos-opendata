@@ -537,7 +537,7 @@ async function init() {
     quickLayers();
     const requested = query.get('layer');
     layer.value = forecastLayers.includes(requested) || observedLayers.has(requested) || requested === 'none' ? requested :
-      library.initialBase;
+      query.get('mode')==='outdoor' ? 'none' : library.initialBase;
     const requestedIndex = manifest?.times.findIndex(time => Date.parse(time) === Date.parse(query.get('time')));
     currentIndex = !manifest ? 0 : requestedIndex < 0 ? firstFrame(manifest.times,Date.now()) : requestedIndex;
     if (document.documentElement.classList.contains('embedded')) {
@@ -574,3 +574,56 @@ async function init() {
   }
 }
 init();
+
+// Outdoor samples the existing regional grids. A route shares each requested grid across its vertices.
+export async function sampleOutdoorWeather(points, start, speed, signal, horizon=0) {
+  if (!manifest || !points.length || generationState(manifest)==='stale') return null;
+  const ids = ['temperature','wind','gusts','rain','snow','snow-cover','visibility','uv','cape'];
+  const metrics = ids.filter(id=>manifest.numericLayers?.includes(id) && config[id]);
+  const frames = new Map();
+  const hour = 3600000;
+  const times = manifest.times.map(time=>Date.parse(time));
+  const places = points.map(point=>({
+    point,
+    areas:Object.entries(manifest.regions).filter(([id,{bounds:[w,s,e,n]}])=>
+      point.lat>=s && point.lat<=n && (id==='world' || point.lon>=w && point.lon<=e))
+      .sort((a,b)=>a[1].spacing-b[1].spacing),
+  }));
+  async function sample(id,{point,index,areas}) {
+    if (index<0) return null;
+    for (const [area,grid] of areas) {
+      const url = asset(area,id+'-values',index,'bin');
+      if (!frames.has(url)) frames.set(url,getGrid(url,grid.width*grid.height,signal).catch(()=>null));
+      const values = await frames.get(url);
+      const value = values && nearestValue(grid,values,point.lat,point.lon,area==='world');
+      if (value!==null) return value;
+    }
+    return null;
+  }
+  async function readings(group) {
+    const result = {};
+    for (const id of metrics) {
+      if (signal.aborted) return {};
+      const values = (await Promise.all(group.map(item=>sample(id,item)))).filter(Number.isFinite);
+      if (values.length) result[id]={min:Math.min(...values),max:Math.max(...values),count:values.length,
+                                    unit:config[id].unit, kind:config[id].kind,suffix:config[id].suffix};
+    }
+    return result;
+  }
+  const base = {model:manifest.model, points:points.length, created:manifest.created};
+  if (horizon>0) {
+    const series = [];
+    for (const [index,time] of times.entries()) {
+      if (time<start || time>start+horizon*hour) continue;
+      const result = await readings(places.map(item=>({...item,index})));
+      if (signal.aborted) return null;
+      if (Object.keys(result).length) series.push({time,result});
+    }
+    return {...base,series};
+  }
+  const grouped = places.map(item=>({...item,index:currentFrame(times,'forecast',start+(speed?item.point.km/speed*hour:0))}));
+  const result = await readings(grouped);
+  if (signal.aborted) return null;
+  const availableTimes = grouped.filter(item=>item.index>=0).map(item=>times[item.index]);
+  return {...base,result,valid:availableTimes.length ? [Math.min(...availableTimes),Math.max(...availableTimes)] : []};
+}

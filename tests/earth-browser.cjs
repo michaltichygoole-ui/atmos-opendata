@@ -6,7 +6,7 @@ const {spawn} = require('node:child_process');
 const {chromium} = require('playwright');
 
 const root = mkdtempSync(join(tmpdir(),'atmos-pages-'));
-symlinkSync(resolve('dist'),join(root,'atmos-opendata'),'dir');
+symlinkSync(resolve(process.env.ATMOS_SITE_ROOT || 'dist'),join(root,'atmos-opendata'),'dir');
 const server = spawn('python3',['-u','-m','http.server','0','--bind','127.0.0.1','--directory',root],
   {stdio:['ignore','pipe','ignore']});
 const ready = new Promise((resolve,reject) => {
@@ -44,6 +44,7 @@ async function interceptObserved(page) {
 async function interceptAtlas(page,central=false,stale=false) {
   const now = Date.now() - (stale ? 48*3600000 : 0);
   if (process.env.ATMOS_LIVE_ATLAS === '1') return;
+  await page.route('**/api/v2/manifest.json*',route=>route.fulfill({status:404}));
   await page.route('**/data/atlas/**',route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('manifest.json')) return route.fulfill({json:{
@@ -103,11 +104,23 @@ async function intercept(page) {
         timezone:'UTC',hourly_units:{pm2_5:'μg/m³'},hourly:{time:['2026-12-08T00:00'],pm2_5:[0],grass_pollen:[null]},
       }}));
       await page.route('https://marine-api.open-meteo.com/**',route=>route.fulfill({json:{hourly:{time:['2026-12-08T00:00'],wave_height:[null]}}}));
+      await page.route('**/outdoor/v1/manifest.json',route=>route.fulfill({json:{schema_version:1,regions:[]}}));
       const world = page.waitForResponse(response => /-world-wind-\d+\.png\?z=0/.test(response.url()) && response.ok());
       await page.goto(url+'&zoom=6');
       await page.locator('.maplibregl-map').waitFor();
       await world;
       await page.locator('#atlas-status').getByText(/ECMWF IFS/).waitFor();
+      const mode=page.getByRole('button',{name:'Outdoor',exact:true});
+      await mode.click();
+      await page.locator('#outdoor-coverage').getByText(/zatím nejsou připravena/).waitFor();
+      const controls=page.locator('#outdoor-controls');
+      if (await controls.getAttribute('open')===null) await controls.locator('summary').click();
+      const hikes=page.getByRole('checkbox',{name:'Turistické trasy'});
+      await hikes.uncheck();
+      await page.locator('#outdoor-reset').click();
+      assert.equal(await hikes.isChecked(),true);
+      await mode.click();
+      assert.equal(await page.locator('#outdoor-panel').isVisible(),false);
       if (process.env.ATMOS_LIVE_ATLAS !== '1') {
         // Confirm that the colored raster actually reaches the browser WebGL canvas.
         let rgb;
@@ -233,7 +246,7 @@ async function intercept(page) {
       await page.locator('#city-weather button').first().waitFor({state:'detached'});
       await page.close();
       console.log('Central catalogue, binary point values, regional cities and marine map passed');
-      const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ'});
+      const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ',serviceWorkers:'block'});
       await intercept(expired);
       await interceptAtlas(expired,false,true);
       await expired.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
@@ -249,6 +262,38 @@ async function intercept(page) {
       await expired.locator('#atlas-status').getByText(/Zastaralá data/).waitFor();
       await expired.close();
       console.log('Expired Now selection clears the raster and leaves historical frames browseable');
+    }
+    if (process.env.ATMOS_OUTDOOR_REAL === '1') {
+      const context=await browser.newContext({viewport:{width:390,height:850},locale:'cs-CZ'});
+      const page=await context.newPage();
+      await intercept(page);
+      await interceptAtlas(page,true);
+      await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
+      const realTile=page.waitForResponse(response=>response.ok() && response.url().includes('/data/czech-republic/') &&
+        response.url().endsWith('.pbf.gz'));
+      await page.goto(`http://127.0.0.1:${port}/atmos-opendata/pocasi/?mode=outdoor&lang=cs&lat=50.530489&lon=15.1610305&zoom=13&layer=temperature`);
+      await realTile;
+      await page.waitForFunction(()=>navigator.serviceWorker.ready);
+      await page.locator('#outdoor-coverage').getByText(/Czech/).waitFor();
+      const canvas=page.locator('.maplibregl-canvas');
+      await canvas.focus();
+      const drawer=page.locator('#outdoor-detail');
+      for (let attempt=0;attempt<6 && !await drawer.isVisible();attempt++) {
+        await canvas.press('Enter');
+        await page.waitForTimeout(200);
+      }
+      await drawer.waitFor();
+      assert.match(await drawer.locator('a[href*="openstreetmap"]').getAttribute('href'),/\/relation\/\d+$/);
+      await page.locator('#outdoor-close').click();
+      assert.equal(await drawer.isVisible(),false);
+      await page.reload();
+      await page.waitForFunction(()=>navigator.serviceWorker.controller);
+      await page.locator('#outdoor-coverage').getByText(/Czech/).waitFor();
+      await context.setOffline(true);
+      await page.reload();
+      await page.locator('#outdoor-coverage').getByText(/Uložená data/).waitFor();
+      await context.close();
+      console.log('Outdoor real MVT, keyboard selection and visited-area offline cache passed');
     }
   } finally {await browser.close();}
   const fallback = await chromium.launch({...settings,args:['--no-sandbox','--disable-webgl']});

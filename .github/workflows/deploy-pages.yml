@@ -5,6 +5,11 @@ on:
     paths:
       - 'website/**'
       - 'registry/**'
+      - 'scripts/outdoor*.py'
+      - 'scripts/publish_outdoor.py'
+      - 'scripts/tippecanoe-outdoor'
+      - 'scripts/requirements-outdoor.txt'
+      - '.github/workflows/deploy-pages.yml'
       - 'schemas/**'
       - 'scripts/build.py'
       - 'scripts/central_pipeline.py'
@@ -23,6 +28,10 @@ on:
         type: choice
         options: [economy, balanced, extended]
         default: balanced
+      outdoor_region:
+        description: Optional Geofabrik region to refresh in this Pages build
+        type: string
+        default: ''
       reuse_run:
         description: Optional repository run ID of the Pages artifact matching the current public generation
         type: string
@@ -37,7 +46,11 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 65
+    permissions:
+      contents: write
+      actions: read
+      pages: read
     outputs:
       publish: ${{ steps.import.outputs.publish || steps.reuse.outputs.publish || steps.central.outputs.publish }}
       generation: ${{ steps.import.outputs.generation || steps.reuse.outputs.generation || steps.central.outputs.generation }}
@@ -49,11 +62,12 @@ jobs:
           BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           MODE: ${{ inputs.mode || 'balanced' }}
           REUSE_RUN: ${{ inputs.reuse_run }}
+          OUTDOOR_REGION: ${{ inputs.outdoor_region }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           args=(--base-url "$BASE_URL" --mode "$MODE" --plan atlas-plan.json)
           if [[ "$EVENT_NAME" == schedule ]]; then args+=(--scheduled); fi
-          if [[ "$EVENT_NAME" == push ]]; then args+=(--reuse-site); fi
+          if [[ "$EVENT_NAME" == push || -n "$OUTDOOR_REGION" ]]; then args+=(--reuse-site); fi
           if [[ "$MODE" == extended ]]; then args+=(--site-mib 140); fi
           if [[ -n "$REUSE_RUN" ]]; then args+=(--published-only); fi
           python3 scripts/adaptive_weather.py "${args[@]}"
@@ -128,6 +142,24 @@ jobs:
       - name: Record preparation failure
         if: failure()
         run: echo "Weather preparation failed. Production retains its last published generation." >> "$GITHUB_STEP_SUMMARY"
+      - name: Assemble verified Outdoor regions
+        if: steps.central.outputs.publish == 'true' || steps.reuse.outputs.publish == 'true' || steps.import.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_URL: ${{ format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          OUTDOOR_REGION: ${{ inputs.outdoor_region }}
+          PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish) }}
+        timeout-minutes: 32
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atmos-outdoor"
+          "$RUNNER_TEMP/atmos-outdoor/bin/pip" install -r scripts/requirements-outdoor.txt
+          args=(--site dist --base "$BASE_URL" --repo "$GITHUB_REPOSITORY" --tippecanoe "$PWD/scripts/tippecanoe-outdoor")
+          if [[ -n "$OUTDOOR_REGION" ]]; then args+=(--region "$OUTDOOR_REGION"); fi
+          if [[ "$PUBLISH" == true ]]; then
+            args+=(--publish)
+            if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then args+=(--rotate); fi
+          fi
+          "$RUNNER_TEMP/atmos-outdoor/bin/python" scripts/publish_outdoor.py "${args[@]}"
       - uses: actions/upload-pages-artifact@v3
         if: steps.central.outputs.publish == 'true' || steps.reuse.outputs.publish == 'true' || steps.import.outputs.publish == 'true'
         with:
@@ -152,7 +184,7 @@ jobs:
           key: atlas-release-v1-${{ steps.central.outputs.generation }}
   deploy:
     needs: prepare
-    if: needs.prepare.outputs.publish == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -171,3 +203,8 @@ jobs:
           PUBLIC_URL: ${{ steps.deployment.outputs.page_url }}
           GENERATION: ${{ needs.prepare.outputs.generation }}
         run: python3 scripts/verify_public_weather.py "$PUBLIC_URL" "$GENERATION"
+
+      - name: Verify the Outdoor index and published tile transport
+        env:
+          PUBLIC_URL: ${{ steps.deployment.outputs.page_url }}
+        run: python3 scripts/verify_public_outdoor.py "$PUBLIC_URL"

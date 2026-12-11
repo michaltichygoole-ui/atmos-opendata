@@ -137,12 +137,14 @@ try {
   document.getElementById('map').replaceChildren();
 }
 if (mapView) {
-  const pin = new maplibregl.Marker({color:'#159c80'}).setLngLat([longitude, latitude]).addTo(mapView);
+  const pin = new maplibregl.Marker({color:'#159c80',className:'weather-location'}).setLngLat([longitude, latitude]).addTo(mapView);
   mapView.addControl(new maplibregl.NavigationControl(), 'top-right');
   mapView.addControl(new maplibregl.ScaleControl(), 'bottom-left');
   if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl({container:byId('map').parentElement}), 'top-right');
   mapView.touchZoomRotate.disableRotation();
-  mapView.on('click', ({lngLat}) => selectPlace(lngLat.lat, lngLat.lng));
+  mapView.on('click', event => {
+    if (!mapView.outdoorPick?.(event)) selectPlace(event.lngLat.lat,event.lngLat.lng);
+  });
   let rasterRevision = 0;
   let rasterOpacity = .65;
   const sources = new Map();
@@ -275,3 +277,21 @@ window.atmosMap = map;
 window.atmosSelectPlace = selectPlace;
 window.atmosInitialPlace = {...((query.has('lat') || query.has('lon')) ? {} : initial),latitude,longitude};
 selectPlace(latitude, longitude, window.atmosInitialPlace);
+
+const outdoorButton = byId('outdoor-mode');
+let outdoorLoad;
+function toggleOutdoor() {
+  const active = outdoorButton.getAttribute('aria-pressed')!=='true';
+  outdoorButton.setAttribute('aria-pressed',String(active));
+  document.documentElement.classList.toggle('outdoor-active',active);
+  const updated = new URL(location.href);
+  if (active) updated.searchParams.set('mode','outdoor');
+  else updated.searchParams.delete('mode');
+  history.replaceState(history.state,'',updated);
+  if (active && !outdoorLoad) {
+    outdoorLoad = import('./outdoor.mjs').then(({activateOutdoor})=>activateOutdoor(mapView,outdoorButton))
+      .catch(()=>{outdoorLoad=undefined;});
+  }
+}
+outdoorButton.addEventListener('click',toggleOutdoor);
+if (query.get('mode')==='outdoor') toggleOutdoor();

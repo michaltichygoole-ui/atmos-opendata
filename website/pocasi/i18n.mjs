@@ -1,4 +1,8 @@
 const messages = {
+  outdoorControls:['Turistika','Hiking'],
+  outdoorHiking:['Turistické trasy','Hiking routes'], outdoorSigns:['Rozcestníky','Trail signs'],
+  outdoorDifficulty:['Obtížnost úseků','Segment difficulty'], outdoorClose:['Zavřít','Close'],
+  outdoorCoverage:['Pokrytí a stav dat','Coverage and data status'],
   fresh_current:['Aktuální','Current'], fresh_expected:['Aktualizace očekávána','Update expected'],
   fresh_delayed:['Aktualizace opožděna','Update delayed'], fresh_stale:['Zastaralá data','Stale data'],
   fresh_unavailable:['Nedostupná data','Data unavailable'],

@@ -60,3 +60,7 @@ Atmos Earth nabízí vyhledávání meteorologických vrstev a kombinace kompati
 ### Central Weather Engine
 
 Jeden workflow sestavuje modelovou a oceánskou mapu, numerické mřížky, vektory i data měst pro web a nativní klienty. [Formáty a provoz](docs/CENTRAL_WEATHER_ENGINE.md) · [Integrace Flutteru](docs/FLUTTER_INTEGRATION.md)
+
+## Atmos Outdoor
+
+Turistický režim Atmos Earth přidává vrstvy značených pěších tras a rozcestníků z OpenStreetMap. Provozní popis, datové rozhraní a integrace s Androidem jsou v [dokumentaci Atmos Outdoor](docs/ATMOS_OUTDOOR.md).
