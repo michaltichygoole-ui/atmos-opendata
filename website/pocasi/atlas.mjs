@@ -574,3 +574,44 @@ async function init() {
   }
 }
 init();
+
+// Outdoor samples the existing regional grids. A route shares each requested grid across its vertices.
+export async function sampleOutdoorWeather(points, start, speed, signal) {
+  if (!manifest || !points.length || generationState(manifest)==='stale') return null;
+  const ids = ['temperature','wind','gusts','rain','snow','snow-cover','visibility','uv','cape'];
+  const metrics = ids.filter(id=>manifest.numericLayers?.includes(id) && config[id]);
+  const frames = new Map();
+  const maxHour = 3600000;
+  const times = manifest.times.map(time=>Date.parse(time));
+  const grouped = points.map(point=>{
+    const time = start + (speed ? point.km/speed*maxHour : 0);
+    const index = currentFrame(times,'forecast',time);
+    const areas = Object.entries(manifest.regions).filter(([id,{bounds:[w,s,e,n]}])=>
+      point.lat>=s && point.lat<=n && (id==='world' || point.lon>=w && point.lon<=e))
+      .sort((a,b)=>a[1].spacing-b[1].spacing);
+    return {point,index,areas};
+  });
+  const result = {};
+  async function sample(id,{point,index,areas}) {
+    if (index<0) return null;
+    for (const [area,grid] of areas) {
+      const url = asset(area,id+'-values',index,'bin');
+      if (!frames.has(url)) frames.set(url,getGrid(url,grid.width*grid.height,signal).catch(()=>null));
+      const values = await frames.get(url);
+      const value = values && nearestValue(grid,values,point.lat,point.lon,area==='world');
+      if (value!==null) return value;
+    }
+    return null;
+  }
+  // Limit concurrent fetch groups even on multi-hour walks.
+  for (const id of metrics) {
+    if (signal.aborted) return null;
+    const values = (await Promise.all(grouped.map(item=>sample(id,item)))).filter(Number.isFinite);
+    if (values.length) result[id]={min:Math.min(...values),max:Math.max(...values),count:values.length,
+                                  unit:config[id].unit, kind:config[id].kind,suffix:config[id].suffix};
+  }
+  const availableTimes = grouped.filter(item=>item.index>=0).map(item=>times[item.index]);
+  return {model:manifest.model, result, points:points.length,
+    valid:availableTimes.length ? [Math.min(...availableTimes),Math.max(...availableTimes)] : [],
+    created:manifest.created};
+}

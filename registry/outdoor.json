@@ -1,0 +1,17 @@
+{
+  "index": "https://download.geofabrik.de/index-v1.json",
+  "max_source_bytes": 2147483648,
+  "max_region_bytes": 52428800,
+  "max_outdoor_bytes": 367001600,
+  "max_site_bytes": 734003200,
+  "regions": {
+    "czech-republic": 7,
+    "austria": 21,
+    "slovakia": 21,
+    "cape-verde": 30,
+    "hokkaido": 30,
+    "new-zealand": 30,
+    "us/vermont": 30,
+    "antarctica": 30
+  }
+}

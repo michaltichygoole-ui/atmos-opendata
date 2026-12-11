@@ -1,0 +1,34 @@
+#outdoor-mode {min-height:36px;padding:.2rem .55rem;border-radius:.7rem;font-weight:650}
+#outdoor-mode[aria-pressed=true] {background:#a3f6db;color:#092a25;border-color:#a3f6db}
+#outdoor-panel {grid-column:1/-1;border-bottom:1px solid var(--chrome-line);padding:.2rem .1rem .5rem;margin-bottom:.3rem}
+#outdoor-panel p {margin:.3rem 0;font-size:.78rem;color:var(--chrome-text)}
+#outdoor-panel a {font-size:.77rem;color:var(--chrome-accent)}
+.outdoor-options {display:flex;gap:.12rem .65rem;align-items:center;flex-wrap:wrap}
+.outdoor-options label {display:flex;gap:.23rem;align-items:center;margin:0;min-height:34px}
+.outdoor-options input {width:1rem;height:1rem;accent-color:#a3f6db}
+.outdoor-options button {font-size:.73rem}
+#outdoor-detail {position:absolute;z-index:6;left:.75rem;bottom:2rem;width:min(410px,calc(100% - 1.5rem));
+  max-height:47dvh;overflow:auto;padding:.75rem 1rem;border:1px solid var(--chrome-line);border-radius:var(--glass-radius);
+  color:var(--chrome-text);background:var(--chrome);backdrop-filter:var(--glass-filter);box-shadow:var(--glass-depth)}
+#outdoor-detail > header {position:static;background:none;padding:0;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#outdoor-detail h2 {margin:0;font-size:1.04rem;overflow-wrap:anywhere}
+#outdoor-detail dl {display:grid;grid-template-columns:minmax(5rem,auto) minmax(0,1fr);gap:.3rem .6rem;font-size:.83rem;margin:.75rem 0}
+#outdoor-detail dt {color:var(--chrome-muted)}
+#outdoor-detail dd {margin:0;overflow-wrap:anywhere}
+#outdoor-detail button {min-height:36px;color:var(--chrome-text);background:#17323a}
+#outdoor-detail a {display:inline-block;margin:.35rem .7rem .35rem 0;color:var(--chrome-accent);font-size:.83rem}
+.outdoor-choices {display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;margin:.35rem 0}
+.outdoor-conditions summary {cursor:pointer;color:var(--chrome-accent);padding:.4rem 0}
+.outdoor-conditions label {display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:.25rem 0}
+.outdoor-conditions input {max-width:60%;min-width:0}
+.outdoor-conditions p {margin:.3rem 0;font-size:.82rem}
+.outdoor-active #observation-images {filter:opacity(.55)}
+@media (max-width:900px) and (min-height:461px) {
+  #outdoor-detail {left:.55rem;bottom:calc(16rem + env(safe-area-inset-bottom));width:calc(100% - 1.1rem);max-height:34dvh}
+}
+@media (max-width:500px) {
+  header .earth-links {gap:.22rem;padding:.24rem}
+  header .earth-links a,header .earth-links button {font-size:.74rem}
+  header .brand {padding:.37rem .53rem;font-size:.85rem}
+}
+.outdoor-mark {width:38px;height:auto;margin-top:.4rem;border-radius:.2rem;border:1px solid var(--chrome-line)}

@@ -103,11 +103,21 @@ async function intercept(page) {
         timezone:'UTC',hourly_units:{pm2_5:'μg/m³'},hourly:{time:['2026-12-08T00:00'],pm2_5:[0],grass_pollen:[null]},
       }}));
       await page.route('https://marine-api.open-meteo.com/**',route=>route.fulfill({json:{hourly:{time:['2026-12-08T00:00'],wave_height:[null]}}}));
+      await page.route('**/outdoor/v1/manifest.json',route=>route.fulfill({json:{schema_version:1,regions:[]}}));
       const world = page.waitForResponse(response => /-world-wind-\d+\.png\?z=0/.test(response.url()) && response.ok());
       await page.goto(url+'&zoom=6');
       await page.locator('.maplibregl-map').waitFor();
       await world;
       await page.locator('#atlas-status').getByText(/ECMWF IFS/).waitFor();
+      const mode=page.getByRole('button',{name:'Outdoor',exact:true});
+      await mode.click();
+      await page.locator('#outdoor-coverage').getByText(/zatím nejsou připravena/).waitFor();
+      const hikes=page.getByRole('checkbox',{name:'Turistické trasy'});
+      await hikes.uncheck();
+      await page.locator('#outdoor-reset').click();
+      assert.equal(await hikes.isChecked(),true);
+      await mode.click();
+      assert.equal(await page.locator('#outdoor-panel').isVisible(),false);
       if (process.env.ATMOS_LIVE_ATLAS !== '1') {
         // Confirm that the colored raster actually reaches the browser WebGL canvas.
         let rgb;

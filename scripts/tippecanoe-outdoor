@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tool="${RUNNER_TEMP:?}/atmos-tippecanoe"
+revision=a888304b19cf1ed144341a8218a9421f47248d4e
+if [[ ! -x "$tool/tippecanoe" ]]; then
+  git init -q "$tool"
+  git -C "$tool" fetch -q --depth 1 https://github.com/felt/tippecanoe.git "$revision"
+  git -C "$tool" checkout -q --detach FETCH_HEAD
+  make -s -C "$tool" -j2 tippecanoe
+fi
+TIPPECANOE_MAX_THREADS=4 exec "$tool/tippecanoe" "$@"

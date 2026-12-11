@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m pip install -r scripts/requirements-atlas.txt
+      - run: python3 -m pip install -r scripts/requirements-atlas.txt -r scripts/requirements-outdoor.txt
       - run: python3 -m unittest discover -s tests -v
       - run: python3 scripts/build.py
       - run: node --check website/app.js

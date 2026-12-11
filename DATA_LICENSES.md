@@ -11,3 +11,7 @@ The software uses Apache-2.0. Upstream data retain their own licenses. The regis
 | ČHMÚ ALADIN | Product-specific review pending | Disabled |
 
 Terms and sample endpoint checks were reviewed on 7 December 2026. A successful sample does not establish global product coverage. Production distribution must check the applicable product, service terms and expected traffic.
+
+## Atmos Outdoor
+
+Odvozená databáze turistických relací, členů cest, bodů a vektorových dlaždic je dostupná pod [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Zdroj dat © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Regionální archivy jsou dostupné po publikaci přes manifest a obsahují strojově čitelné dlaždice, podrobnosti a kontrolní součty.
