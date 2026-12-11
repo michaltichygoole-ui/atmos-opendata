@@ -37,7 +37,7 @@ Pro návrat na předchozí geografickou verzi použijte kopii manifestu z předc
 
 ## Podmínky na trase
 
-Panel vzorkuje existující číselné mřížky atmosférického atlasu přibližně po 2 km, nejvýše na 18 bodech. Výpočet času průchodu používá členské cesty, zadaný začátek a rychlost. Čas a barva mapy se řídí stávajícím atlasem. Podmínky podél trasy jsou přehled rozsahů nebo maxim podle dostupných polí. Úhrny srážek a sněžení pokrývají předchozí tři hodiny u každého snímku. Chybějící buňky se vynechávají a částečné vzorkování uvádí počet dostupných hodnot. Doplňková hodinová, 24h a 72h i delší předpověď, denní světlo a ostatní bodové veličiny jsou dostupné otevřením stávajícího detailu místa.
+Panel vzorkuje existující číselné mřížky atmosférického atlasu přibližně po 2 km, nejvýše na 18 bodech. Výpočet času průchodu používá členské cesty, zadaný začátek a rychlost. Čas a barva mapy se řídí stávajícím atlasem. Podmínky podél trasy jsou přehled rozsahů nebo maxim podle dostupných polí. Úhrny srážek a sněžení pokrývají předchozí tři hodiny u každého snímku. Chybějící buňky se vynechávají a částečné vzorkování uvádí počet dostupných hodnot. Volby 24 a 72 hodin zobrazují dostupné snímky v zadaném období. Pokud atlas nepokrývá celé období, panel to označí. Hodinová předpověď, denní světlo a jiné bodové veličiny jsou dostupné ve stávajícím detailu místa.
 
 Orientace má tři prahy od zvýšené pozornosti po výrazně nepříznivé podmínky. Prahy a jednotky jsou v `website/pocasi/outdoor-weather.mjs`. Příklady pro běžnou turistiku jsou nárazy 50/70/95 km/h, tříhodinové srážky 3/9/20 mm, horko 32/36/40 °C a chlad 0/−8/−18 °C. Horské nárazy mají prahy 40/60/80 km/h a srážky 2/6/15 mm. Aktivují se pouze dostupné veličiny. Modelové odhady nemají status oficiální výstrahy. Oficiální výstrahy a varianta terénního podkladu zatím nemají integrovaný zdroj. Satelitní snímky zůstávají samostatnou vrstvou Atmos. Regionální radar ČHMÚ v externím obrazovém režimu má při Outdoor nižší viditelnost.
 
@@ -68,3 +68,17 @@ Android repozitář nebyl součástí tohoto checkoutu. Integrační změny pro 
 ## Licence
 
 ODbL 1.0 platí pro turistická data odvozená z OpenStreetMap. Balíčky obsahují podmnožinu odvozené databáze ve strojově čitelné podobě. Copyright a licenční odkaz jsou viditelné v mapě i přehledu. Geofabrik poskytuje výřezy. Využití podkladu, meteorologických zdrojů a kódu se řídí jejich vlastními podmínkami. Open-Meteo pro Outdoor žádné nové požadavky na mřížku nezpracovává. Bodový detail dál používá původní službu v souladu s omezeními bezplatného nekomerčního použití.
+
+## Ověření pilotních dat
+
+Výřezy Geofabriku z 10. prosince 2026. Velikosti zahrnují dlaždice a gzip detaily z místního sestavení před režijními soubory archivu. Počty zahrnují všechny nalezené typy informačních objektů, tedy i směrovky, tabule a mapy podle jejich tagů.
+
+| Výřez | Pěší relace | Informační objekty | MiB | Nativní maxzoom |
+|---|---:|---:|---:|---:|
+| Česko | 7 175 | 40 035 | 47,87 | 11 |
+| Slovensko | 3 128 | 16 436 | 22,73 | 12 |
+| Vermont | 181 | 152 | 0,93 | 12 |
+| Hokkaidó | 25 | 286 | 0,17 | 12 |
+| Kapverdy | 118 | 19 | 0,58 | 12 |
+
+V Česku mělo 700 relací nejméně jednoho chybějícího člena nebo neúplnou geometrii. Prohlížečové ověření se skutečnými MVT zahrnulo Prahu, Český ráj, Krkonoše, Šumavu, Tatry, Vermont, Hokkaidó a Sal. Při místním měření v Chromium dorazila první MVT dlaždice za 1,79–2,38 s. Měřilo se proti lokálnímu sestavení se skutečnými turistickými a meteorologickými soubory a s nahrazenými externími podklady. Rychlost veřejného Pages, plynulost na Androidu a plošné globální pokrytí zůstávají samostatně neověřené.

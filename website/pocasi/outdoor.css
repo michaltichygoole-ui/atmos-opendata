@@ -50,8 +50,10 @@
   header .brand span {font-size:.9rem;margin:0}
   header .earth-links {min-width:0;overflow:auto;scrollbar-width:none;white-space:nowrap}
 }
-#outdoor-detail > header {position:sticky;top:-.75rem;z-index:1;margin:-.75rem -1rem 0;padding:.6rem 1rem;
+#outdoor-detail > header {pointer-events:auto;position:sticky;top:-.75rem;z-index:1;margin:-.75rem -1rem 0;padding:.6rem 1rem;
   background:var(--chrome);backdrop-filter:var(--glass-filter);border-radius:var(--glass-radius) var(--glass-radius) 0 0}
 @media (max-width:900px) and (min-height:461px) {
   #outdoor-detail {bottom:calc(var(--outdoor-dock-height, 13rem) + max(2.15rem, env(safe-area-inset-bottom) + 1.6rem))}
 }
+.outdoor-conditions select {max-width:65%;min-width:0;color:var(--chrome-text);background:#17323a}
+#outdoor-detail h3 {margin:.75rem 0 0;font-size:.81rem}

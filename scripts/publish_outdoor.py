@@ -81,8 +81,10 @@ def registry(data):
     return sorted(entries, key=lambda item: item['region_id'])
 
 
-def validator():
+def validator(definition=None):
     schema = json.loads((ROOT / 'schemas/outdoor-manifest.json').read_text())
+    if definition:
+        schema = {'$schema': schema['$schema'], '$defs': schema['$defs'], '$ref': '#/$defs/' + definition}
     return Draft202012Validator(schema, format_checker=FormatChecker())
 
 
@@ -266,9 +268,13 @@ def prepare(args):
                     generated_at=datetime.now(timezone.utc).isoformat(), published_at=datetime.now(timezone.utc).isoformat(),
                     attribution='© OpenStreetMap contributors', license='ODbL-1.0')
     validator().validate(manifest)
-    write_json(target / 'regions.json', dict(schema_version=1, regions=index))
-    write_json(target / 'status.json', dict(schema_version=1, regions=statuses, feature_regions=len(regional),
-                                           file_size=sum(item['file_size'] for item in regional)))
+    registry_data = {'schema_version': 1, 'regions': index}
+    status_data = dict(schema_version=1, regions=statuses, feature_regions=len(regional),
+                       file_size=sum(item['file_size'] for item in regional))
+    validator('registry').validate(registry_data)
+    validator('status').validate(status_data)
+    write_json(target / 'regions.json', registry_data)
+    write_json(target / 'status.json', status_data)
     write_json(target / 'manifest.json', manifest)
     site_size = sum(path.stat().st_size for path in args.site.rglob('*') if path.is_file())
     if site_size > POLICY['max_site_bytes']:

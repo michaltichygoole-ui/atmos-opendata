@@ -97,7 +97,9 @@ function routeMark(tags) {
       context.closePath();
     } else continue;
     drawn=true;
-    context.fill();
+    if (token.endsWith('_line')) {
+      context.strokeStyle=ink;context.lineWidth=3;context.stroke();
+    } else context.fill();
   }
   const text = tokens.find((token,index)=>index>=3 && /^[\p{L}\p{N}]{1,6}$/u.test(token)
     && color(tokens[index+1]));
@@ -244,7 +246,7 @@ export async function activateOutdoor(map, toggle) {
     const routeFields = tags=>panelFields([
       ['ref',tags.ref],['network',tags.network && out(tags.network)],['symbol',tags['osmc:symbol'] ?? tags.symbol],
       ['operator',tags.operator],['distance',tags.distance],['ascent',tags.ascent],['descent',tags.descent],
-      ['difficulty',properties.sac_scale],['surface',properties.surface],['access',properties.access ?? properties.foot],
+      ['character',tags.pilgrimage ?? (tags.roundtrip==='yes' ? out('loop') : undefined)],
       ['updated',updated],
     ]);
     const fields = sign ? panelFields([
@@ -269,7 +271,17 @@ export async function activateOutdoor(map, toggle) {
     try {
       const record = await json(areaPath(region)+'routes/'+encodeURIComponent(id)+'.json.gz',signal);
       if (signal.aborted) return;
-      fields.replaceWith(routeFields(record.tags));
+      const routeInfo=routeFields(record.tags);
+      fields.replaceWith(routeInfo);
+      const attributes=record.segments.find(segment=>String(segment.id)===properties.way_id)?.tags;
+      if (attributes) {
+        const segment=panelFields([
+          ['difficulty',attributes.sac_scale],['visibility',attributes.trail_visibility],['surface',attributes.surface],
+          ['smoothness',attributes.smoothness],['incline',attributes.incline],['access',attributes.access],
+          ['foot',attributes.foot],['wheelchair',attributes.wheelchair],['seasonal',attributes.seasonal],
+        ]);
+        if (segment.childElementCount) routeInfo.after(element('h3',out('section')),segment);
+      }
       const mark=routeMark(record.tags);
       if (mark) view.prepend(mark);
       if (record.missing.length) view.append(element('p',out('incomplete')));

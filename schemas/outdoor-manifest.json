@@ -13,6 +13,43 @@
     "regions": {"type": "array", "items": {"$ref": "#/$defs/region"}}
   },
   "$defs": {
+    "coverage_state": {"enum": ["available", "updating", "partial", "stale", "failed", "not_available"]},
+    "registry": {
+      "type": "object",
+      "required": ["schema_version", "regions"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "regions": {"type": "array", "items": {
+          "type": "object",
+          "required": ["region_id", "region_name", "bounding_box", "source_url", "coverage_status", "interval_days"],
+          "properties": {
+            "region_id": {"type": "string", "pattern": "^[a-z0-9]+(?:[/-][a-z0-9]+)*$"},
+            "region_name": {"type": "string", "minLength": 1},
+            "bounding_box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -180, "maximum": 180}},
+            "source_url": {"type": "string", "pattern": "^https://download\\.geofabrik\\.de/"},
+            "interval_days": {"type": ["integer", "null"], "minimum": 1},
+            "coverage_status": {"$ref": "#/$defs/coverage_state"}
+          }
+        }}
+      }
+    },
+    "status": {
+      "type": "object",
+      "required": ["schema_version", "regions", "feature_regions", "file_size"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "feature_regions": {"type": "integer", "minimum": 0},
+        "file_size": {"type": "integer", "minimum": 0},
+        "regions": {"type": "object", "additionalProperties": {
+          "type": "object",
+          "required": ["checked_at", "state"],
+          "properties": {
+            "checked_at": {"type": "string", "format": "date-time"},
+            "state": {"$ref": "#/$defs/coverage_state"}
+          }
+        }}
+      }
+    },
     "region": {
       "type": "object",
       "required": ["schema_version", "dataset_version", "generated_at", "source_updated_at", "published_at", "region_id", "region_name", "bounding_box", "coverage_status", "minzoom", "maxzoom", "source_url", "file_size", "checksum", "license", "attribution", "feature_count", "data_format", "next_expected_update", "package", "bundle_sha256", "bundle_size"],
@@ -26,7 +63,7 @@
         "published_at": {"type": "string", "format": "date-time"},
         "next_expected_update": {"type": "string", "format": "date-time"},
         "bounding_box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": -180, "maximum": 180}},
-        "coverage_status": {"enum": ["available", "updating", "partial", "stale", "failed", "not_available"]},
+        "coverage_status": {"$ref": "#/$defs/coverage_state"},
         "minzoom": {"type": "integer", "minimum": 0, "maximum": 18},
         "maxzoom": {"type": "integer", "minimum": 0, "maximum": 18},
         "source_url": {"type": "string", "pattern": "^https://download\\.geofabrik\\.de/"},

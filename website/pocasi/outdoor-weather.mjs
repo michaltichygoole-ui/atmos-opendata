@@ -24,7 +24,12 @@ export function setupConditions(panel, points, signal, element, out, t, formatMe
   const start=element('input');start.type='datetime-local';
   const pace=element('input');pace.type='number';pace.min='1';pace.max='8';pace.step='.5';pace.value='4';
   const alpine=element('input');alpine.type='checkbox';
-  for (const [key,input] of [['start',start],['pace',pace],['alpine',alpine]]) {
+  const period=element('select');
+  for (const [value,key] of [[0,'atStart'],[24,'day'],[72,'threeDays']]) {
+    const option=element('option',out(key));option.value=value;period.append(option);
+  }
+  period.addEventListener('change',()=>{pace.disabled=period.value!=='0';});
+  for (const [key,input] of [['period',period],['start',start],['pace',pace],['alpine',alpine]]) {
     const label=element('label',out(key));label.append(input);form.append(label);
   }
   const submit=element('button',out('routeWeather'));submit.type='submit';form.append(submit);
@@ -40,14 +45,27 @@ export function setupConditions(panel, points, signal, element, out, t, formatMe
     result.replaceChildren(element('p',out('loading')));
     const {sampleOutdoorWeather} = await import('./atlas.mjs');
     const startTime=start.value ? new Date(start.value).getTime() : Date.now();
-    const weather=await sampleOutdoorWeather(points,startTime,start.value ? Number(pace.value) : 0,active);
+    const horizon=Number(period.value);
+    const weather=await sampleOutdoorWeather(points,startTime,!horizon && start.value ? Number(pace.value) : 0,active,horizon);
     if (active.aborted) return;
-    if (!weather || !Object.keys(weather.result).length) {
+    if (!weather || !(horizon ? weather.series.length : Object.keys(weather.result).length)) {
       result.replaceChildren(element('p',out('noWeather')));
       return;
     }
     const format = (reading,value)=>reading.kind ? formatMeasure(value,reading.kind,locale,reading.suffix ?? '') :
       number.format(value)+' '+reading.unit+(reading.suffix ?? '');
+    if (horizon) {
+      const fields=element('dl');
+      for (const frame of weather.series) {
+        const readings = Object.entries(frame.result).filter(([id])=>['temperature','rain','gusts','snow'].includes(id));
+        fields.append(element('dt',timeFormatter.format(frame.time)),element('dd',readings.map(([id,reading])=>
+          t('atlas_'+id)+' '+(id==='temperature' ? format(reading,reading.min)+' – ' : '')+
+            format(reading,reading.max)).join(' · ')));
+      }
+      const partial=weather.series.at(-1).time < startTime+(horizon-3)*3600000;
+      result.replaceChildren(element('p',weather.model), fields, element('p',out(partial?'horizonPartial':'estimate')));
+      return;
+    }
     const model = element('p',weather.model+' · '+weather.valid.map(time=>timeFormatter.format(time)).join(' – ')+' · '+
       (start.value ? out('timing') : out('spatial')));
     const reasons=conditionLevel(weather.result,alpine.checked);
