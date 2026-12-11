@@ -155,7 +155,7 @@ def refresh(region, old, work, tippecanoe):
 
 
 def due(record, status, now):
-    if status and status.get('checked_at') and now - datetime.fromisoformat(status['checked_at']) < timedelta(hours=22):
+    if status and status.get('checked_at') and now - datetime.fromisoformat(status['checked_at']) < timedelta(hours=POLICY['minimum_check_hours']):
         return False
     return not record or now >= datetime.fromisoformat(record['next_expected_update'])
 
@@ -166,7 +166,10 @@ def prepare(args):
     now = datetime.now(timezone.utc)
     target = args.site / 'outdoor/v1'
     current_url = args.base.rstrip('/') + '/outdoor/v1/'
-    raw = read_url(current_url + 'manifest.json', 2 * 1024**2, missing=True)
+    if args.previous_manifest and (args.rotate or args.region):
+        raise ValueError('Rollback and regional update must run separately')
+    raw = (args.previous_manifest.read_bytes() if args.previous_manifest else
+           read_url(current_url + 'manifest.json', 2 * 1024**2, missing=True))
     old = json.loads(raw) if raw else None
     if old:
         validator().validate(old)
@@ -176,7 +179,10 @@ def prepare(args):
     statuses = json.loads(prior_status)['regions'] if prior_status else {}
     selected = args.region
     index = json.loads(prior_index)['regions'] if prior_index else []
-    if args.rotate and not selected:
+    last_check = max((item['checked_at'] for item in statuses.values() if item.get('checked_at')), default=None)
+    rotation_due = not last_check or now - datetime.fromisoformat(last_check) >= timedelta(
+        hours=POLICY['minimum_check_hours'])
+    if args.rotate and not selected and rotation_due:
         eligible = [key for key in POLICY['regions'] if due(records.get(key), statuses.get(key), now)]
         # First Czechia, then unattempted or least recently checked regions.
         selected = min(eligible, key=lambda key: statuses.get(key, {}).get('checked_at', ''), default='')
@@ -285,4 +291,5 @@ if __name__ == '__main__':
     parser.add_argument('--rotate', action='store_true')
     parser.add_argument('--publish', action='store_true')
     parser.add_argument('--tippecanoe', default='tippecanoe')
+    parser.add_argument('--previous-manifest', type=Path, help='Restore verified region versions from a previous manifest')
     prepare(parser.parse_args())

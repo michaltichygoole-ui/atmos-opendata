@@ -137,7 +137,7 @@ try {
   document.getElementById('map').replaceChildren();
 }
 if (mapView) {
-  const pin = new maplibregl.Marker({color:'#159c80'}).setLngLat([longitude, latitude]).addTo(mapView);
+  const pin = new maplibregl.Marker({color:'#159c80',className:'weather-location'}).setLngLat([longitude, latitude]).addTo(mapView);
   mapView.addControl(new maplibregl.NavigationControl(), 'top-right');
   mapView.addControl(new maplibregl.ScaleControl(), 'bottom-left');
   if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl({container:byId('map').parentElement}), 'top-right');

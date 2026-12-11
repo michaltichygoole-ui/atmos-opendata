@@ -1,4 +1,5 @@
 const messages = {
+  outdoorControls:['Turistika','Hiking'],
   outdoorHiking:['Turistické trasy','Hiking routes'], outdoorSigns:['Rozcestníky','Trail signs'],
   outdoorDifficulty:['Obtížnost úseků','Segment difficulty'], outdoorClose:['Zavřít','Close'],
   outdoorCoverage:['Pokrytí a stav dat','Coverage and data status'],

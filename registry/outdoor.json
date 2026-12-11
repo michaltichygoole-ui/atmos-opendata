@@ -1,5 +1,6 @@
 {
   "index": "https://download.geofabrik.de/index-v1.json",
+  "minimum_check_hours": 22,
   "max_source_bytes": 2147483648,
   "max_region_bytes": 52428800,
   "max_outdoor_bytes": 367001600,

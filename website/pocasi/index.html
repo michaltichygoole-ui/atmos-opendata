@@ -27,7 +27,7 @@
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Přejít na obsah</a>
-<header><nav aria-label="Hlavní navigace" data-i18n-aria="navigation"><a class="brand" href="./"><span aria-hidden="true">◉</span> Atmos <strong>Earth</strong></a><div class="earth-links"><a class="open-forecast" href="#detail" data-i18n="openForecast">Předpověď</a><button id="theme" type="button" data-i18n="theme">Motiv</button><button id="outdoor-mode" type="button" aria-pressed="false" aria-controls="outdoor-panel">Outdoor</button><a href="../agro/">Agro</a><a href="sources/" data-i18n="sources">Zdroje mapy</a><a href="../">OpenData</a></div></nav></header>
+<header><nav aria-label="Hlavní navigace" data-i18n-aria="navigation"><a class="brand" href="./" aria-label="Atmos Earth"><span aria-hidden="true">◉</span> Atmos <strong>Earth</strong></a><div class="earth-links"><a class="open-forecast" href="#detail" data-i18n="openForecast">Předpověď</a><button id="theme" type="button" data-i18n="theme">Motiv</button><button id="outdoor-mode" type="button" aria-pressed="false" aria-controls="outdoor-panel">Outdoor</button><a href="../agro/">Agro</a><a href="sources/" data-i18n="sources">Zdroje mapy</a><a href="../">OpenData</a></div></nav></header>
 <main id="main">
   <div class="earth-view">
     <div id="map" aria-label="Interaktivní mapa světa" data-i18n-aria="map"></div>
@@ -74,14 +74,17 @@
     <div class="atlas-dock">
       <div class="atlas-layers" id="atlas-layers" hidden>
         <section id="outdoor-panel" hidden aria-label="Outdoor">
+          <details id="outdoor-controls">
+          <summary data-i18n="outdoorControls">Turistika</summary>
           <div class="outdoor-options">
             <label><input id="outdoor-hiking" type="checkbox" checked><span data-i18n="outdoorHiking">Turistické trasy</span></label>
             <label><input id="outdoor-signs" type="checkbox" checked><span data-i18n="outdoorSigns">Rozcestníky</span></label>
             <label><input id="outdoor-difficulty" type="checkbox"><span data-i18n="outdoorDifficulty">Obtížnost úseků</span></label>
             <button type="button" id="outdoor-reset" data-i18n="composerReset">Obnovit výchozí</button>
           </div>
-          <p id="outdoor-coverage" role="status"></p>
           <a data-i18n="outdoorCoverage" href="../outdoor/">Pokrytí a stav dat</a>
+          </details>
+          <p id="outdoor-coverage" role="status"></p>
         </section>
         <div class="atlas-chips" id="atlas-chips" role="group" data-i18n-aria="atlasLayer"></div>
         <details name="atlas-panel" class="layer-library" id="atlas-library"><summary><span data-i18n="layerLibrary">Vrstvy</span><strong id="atlas-current-layer"></strong></summary>

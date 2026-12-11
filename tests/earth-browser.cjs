@@ -112,6 +112,8 @@ async function intercept(page) {
       const mode=page.getByRole('button',{name:'Outdoor',exact:true});
       await mode.click();
       await page.locator('#outdoor-coverage').getByText(/zatím nejsou připravena/).waitFor();
+      const controls=page.locator('#outdoor-controls');
+      if (await controls.getAttribute('open')===null) await controls.locator('summary').click();
       const hikes=page.getByRole('checkbox',{name:'Turistické trasy'});
       await hikes.uncheck();
       await page.locator('#outdoor-reset').click();

@@ -124,6 +124,12 @@ export async function activateOutdoor(map, toggle) {
   panel.querySelector('a').href += '?lang='+language;
   const detail = document.getElementById('outdoor-detail');
   const view = document.getElementById('outdoor-content');
+  const dock = document.querySelector('.atlas-dock');
+  new ResizeObserver(()=>{
+    detail.style.setProperty('--outdoor-dock-height',dock.getBoundingClientRect().height+'px');
+  }).observe(dock);
+  document.getElementById('outdoor-controls').open = matchMedia('(min-width:901px)').matches;
+  const closeButton = document.getElementById('outdoor-close');
   const active = new Map(), interactive = new Map();
   if (map) maplibregl.addProtocol('atmos-outdoor',async ({url},controller)=>{
     const response=await fetch(url.replace(/^atmos-outdoor:/,location.protocol),{signal:controller.signal});
@@ -154,7 +160,10 @@ export async function activateOutdoor(map, toggle) {
     prefs[key]=input.checked; save(); applyPrefs();
   });
   document.getElementById('outdoor-reset').addEventListener('click',()=>{prefs={...defaults};save();applyPrefs();});
-  document.getElementById('outdoor-close').addEventListener('click',()=>{close();toggle.focus();});
+  closeButton.addEventListener('click',()=>{close();toggle.focus();});
+  detail.addEventListener('keydown',event=>{
+    if (event.key==='Escape') {event.stopPropagation();close();map?.getCanvas().focus();}
+  });
   function highlight() {
     for (const id of active.keys()) {
       const layer = id+'-selection';
@@ -308,5 +317,14 @@ export async function activateOutdoor(map, toggle) {
     show(candidates.find(item=>item.sourceLayer==='signs') ?? candidates[0],candidates,event.lngLat);
     return true;
   };
+  map.getCanvas().addEventListener('keydown',event=>{
+    if (event.key!=='Enter' || !enabled()) return;
+    const canvas=map.getCanvas();
+    const point=[canvas.clientWidth/2,canvas.clientHeight/2];
+    if (map.outdoorPick({point:{x:point[0],y:point[1]},lngLat:map.unproject(point)})) {
+      event.preventDefault();
+      closeButton.focus();
+    }
+  });
   sync();
 }

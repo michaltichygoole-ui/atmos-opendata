@@ -537,7 +537,7 @@ async function init() {
     quickLayers();
     const requested = query.get('layer');
     layer.value = forecastLayers.includes(requested) || observedLayers.has(requested) || requested === 'none' ? requested :
-      library.initialBase;
+      query.get('mode')==='outdoor' ? 'none' : library.initialBase;
     const requestedIndex = manifest?.times.findIndex(time => Date.parse(time) === Date.parse(query.get('time')));
     currentIndex = !manifest ? 0 : requestedIndex < 0 ? firstFrame(manifest.times,Date.now()) : requestedIndex;
     if (document.documentElement.classList.contains('embedded')) {
