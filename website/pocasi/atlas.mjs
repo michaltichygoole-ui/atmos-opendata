@@ -91,7 +91,7 @@ function legend(id, overlay, isobars) {
   target.replaceChildren(...(config[id]?.stops ?? []).map(([value,color],index,stops) => {
     const label = document.createElement('span');
     label.style.setProperty('--swatch',color);
-    const limit = index === 0 && !Object.hasOwn(config[id],'threshold') ? '≤ ' : index === stops.length-1 ? '≥ ' : '';
+    const limit = index === 0 && !Object.hasOwn(config[id] ?? {},'threshold') ? '≤ ' : index === stops.length-1 ? '≥ ' : '';
     label.textContent = limit + formatStop(value,config[id]);
     return label;
   }));
@@ -120,7 +120,7 @@ const readyImages = new Set();
 function forecastTiles(id,index,areas=selectedAreas()) {
   const view=map.bounds();
   return areas.flatMap((area,i)=>{
-    const field = i < areas.length-1 && (id==='isobars' || Object.hasOwn(config[id],'threshold')) ? id + '-masked' : id;
+    const field = i < areas.length-1 && (id==='isobars' || Object.hasOwn(config[id] ?? {},'threshold')) ? id + '-masked' : id;
     const {bounds} = manifest.regions[area];
     const ext = manifest.rasterFormat==='webp' ? 'webp' : 'png';
     const url = asset(area,field,index,ext);
@@ -260,7 +260,8 @@ function showMissingNow(last) {
 }
 
 async function render(index = currentIndex, live = false) {
-  if (!map || !config) return;
+  const id = layer.value;
+  if (!map || !config || (id!=='none' && !observedLayers.has(id) && !config[id])) return;
   noCurrent = false;
   atlasRequest?.abort();
   sampleRequest?.abort();
@@ -269,7 +270,6 @@ async function render(index = currentIndex, live = false) {
   const {signal} = controller;
   currentIndex = index;
   step.value = index;
-  const id = layer.value;
   $('panel').classList.toggle('atlas-basemap-only',id==='none');
   document.getElementById('atlas-map-sample').textContent='';
   document.getElementById('probe-grid').textContent='';
@@ -551,7 +551,7 @@ map?.on('moveend',() => {
   if (noCurrent) return;
   if (observedLayers.has(layer.value)) {
     if (observationKey!==layer.value+':'+observationView()) {pause();render();}
-  } else if (manifest && layer.value !== 'none' && forecastTiles(layer.value,currentIndex).map(tile=>tile.area).join(',') !== activeAreas) {pause();render();}
+  } else if (manifest && config?.[layer.value] && forecastTiles(layer.value,currentIndex).map(tile=>tile.area).join(',') !== activeAreas) {pause();render();}
 });
 document.addEventListener('atmos:share-view',event => {
   if (displayed) {

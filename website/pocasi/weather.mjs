@@ -174,7 +174,10 @@ if (mapView) {
   });
   map = {
     select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
-    quality(value) {mapView.setPixelRatio(Math.min(window.devicePixelRatio || 1,value==='eco' ? 1 : value==='ultra' ? 2 : 1.5));},
+    quality(value) {
+      const ratio=Math.min(window.devicePixelRatio || 1,value==='eco' ? 1 : value==='ultra' ? 2 : 1.5);
+      if (ratio!==mapView.getPixelRatio()) mapView.setPixelRatio(ratio);
+    },
     zoom:() => mapView.getZoom(),
     setZoom:value=>mapView.setZoom(value),
     bounds() {

@@ -40,6 +40,7 @@ Větší textury a plynulejší přechod přes okraj regionu zlepšují čitelno
 ## Ověření
 
 - Python, Node a Playwright. Datová sada testuje masky, časové intervaly, režim kvality, zachování dat a verze manifestů. Prošlo 25 testů Pythonu a 29 testů Node. Nový test v prohlížeči zadrží regionální podklad, ověří okamžitý globální snímek, přepnutí motivu bez změny času a oddělené řádky sondy. Základní test nadále pokrývá radar, kombinace vrstev, oblíbená místa, 14denní detail, zastaralé Teď, výpadek a Leaflet.
+- Podklad jsme ověřili v Praze, Alpách, na Islandu, Kanárských ostrovech a Kapverdách, v New Yorku, Tokiu a Sydney, na jihu Afriky, v Tichém oceánu a severním Atlantiku.
 - Záznamy obrazovky jsou z Chromium se skutečnými zveřejněnými zdroji pro podklad i meteorologická data. Proxy v testu slouží k ověření HTTPS a k opakování požadavků ze stejné sady. Měření na softwarovém WebGL má větší rozptyl a nepředstavuje rychlost fyzického telefonu nebo počítače.
 - Pořízeny záběry na 1920 × 1080, 1366 × 768, 820 × 1180, 390 × 844 při DPR 1 i 2 a 844 × 390. Srovnání světlého a tmavého režimu před a po. [Srovnání rozhraní](screenshots/next-generation/comparison.jpg) · [Další velikosti a vrstvy](screenshots/next-generation/viewports.jpg)
 
