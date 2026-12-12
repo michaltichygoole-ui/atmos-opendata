@@ -246,6 +246,38 @@ async function intercept(page) {
       await page.locator('#city-weather button').first().waitFor({state:'detached'});
       await page.close();
       console.log('Central catalogue, binary point values, regional cities and marine map passed');
+      const next = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ',
+        serviceWorkers:'block',colorScheme:'dark'});
+      const errors = [];
+      next.on('pageerror',error=>errors.push(error.stack));
+      await intercept(next);
+      await interceptAtlas(next,true);
+      await next.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
+      let releaseRegion;
+      const waitForRegion = new Promise(resolve=>{releaseRegion=resolve;});
+      await next.route(/-europe-temperature-\d+\.png$/,async route=>{
+        await waitForRegion;
+        await route.fulfill({body:overlay,contentType:'image/png'}).catch(()=>{});
+      });
+      try {
+        await next.goto(url+'&zoom=6&layer=temperature');
+        await next.locator('#atlas-status').getByText(/Globální náhled/).waitFor();
+        const time=await next.locator('#atlas-valid').textContent();
+        await next.locator('#theme').click();
+        assert.equal(await next.locator('html').getAttribute('data-theme'),'light');
+        assert.equal(await next.locator('#atlas-layer').inputValue(),'temperature');
+        assert.equal(await next.locator('#atlas-valid').textContent(),time);
+        releaseRegion();
+        await next.waitForFunction(()=>!document.getElementById('atlas-status').textContent.includes('Globální náhled'));
+        await next.mouse.click(680,390);
+        await next.locator('#weather-probe').waitFor();
+        await next.locator('#probe-grid').getByText(/Hodnota v buňce mapy/).waitFor();
+        await next.locator('#probe-point').getByText(/Bodová předpověď/).waitFor();
+        await next.locator('#probe-close').click();
+        assert.equal(await next.locator('#weather-probe').isVisible(),false);
+        assert.deepEqual(errors,[]);
+      } finally {releaseRegion();await next.close();}
+      console.log('Progressive global preview, preserved same-frame theme and weather probe passed');
       const expired = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ',serviceWorkers:'block'});
       await intercept(expired);
       await interceptAtlas(expired,false,true);

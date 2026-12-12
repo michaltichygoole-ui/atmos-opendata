@@ -48,3 +48,17 @@ test('manifest rejects arbitrary paths and incompatible forecast timestamps', ()
     assert.throws(() => validateManifest({...manifest,frames}), /Invalid GFS frame/);
   }
 });
+
+test('timeline uses the actual interval between available frames', async () => {
+  const {timelinePosition}=await import('../website/pocasi/atlas-data.mjs');
+  assert.equal(timelinePosition([0,10,30],20),75);
+  assert.equal(timelinePosition([0,10,30],-1),0);
+  assert.equal(timelinePosition([0,10,30],30),100);
+});
+
+test('automatic quality respects constrained devices and HiDPI headroom', async () => {
+  const {automaticQuality}=await import('../website/pocasi/atlas-data.mjs');
+  assert.equal(automaticQuality({saveData:true,dpr:3,memory:8,cores:8,width:390,height:844}),'eco');
+  assert.equal(automaticQuality({dpr:2,memory:8,cores:8,width:390,height:844}),'ultra');
+  assert.equal(automaticQuality({dpr:2,cores:8,width:390,height:844}),'balanced');
+});

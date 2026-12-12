@@ -26,6 +26,14 @@ class AtlasRenderingTests(unittest.TestCase):
         self.assertEqual(mask[0,0],1)
         self.assertEqual(mask[10,10],0)
 
+    def test_regional_fade_is_monotone_and_levels_off_at_the_interior(self):
+        from refresh_atlas import regional_fade
+        fade = regional_fade(np.array([-1, 0, 1, 10, 25, 50, 80]), (512, 384))
+        self.assertEqual(fade[:2].tolist(), [0., 0.])
+        self.assertEqual(fade[-1], 1)
+        self.assertTrue(np.all(np.diff(fade) >= 0))
+        self.assertLess(fade[2], .002)
+
     def test_precipitation_threshold_and_missing_values_are_transparent(self):
         rgba = np.asarray(paint(np.array([[np.nan,0,.2,5]]),
             {'threshold':.1,'stops':[[.1,'#0000ff'],[5,'#ff0000']]},230))

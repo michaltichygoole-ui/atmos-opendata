@@ -91,3 +91,17 @@ export function nearestValue(grid, values, lat, lon, wrap=false) {
   const value = values[Math.round(y)*grid.width+column];
   return value===-32768 ? null : value*.1;
 }
+
+export function automaticQuality({saveData,connection,memory,cores,dpr,width,height}) {
+  if (saveData || /(^|-)2g$/.test(connection) || memory<=2 || cores<=2) return 'eco';
+  return memory>=6 && cores>=6 && dpr>=1.5 && width*height<=2400000 ? 'ultra' : 'balanced';
+}
+
+export function timelinePosition(times,now) {
+  if (times.length<2) return 50;
+  if (now<=times[0]) return 0;
+  const next=times.findIndex(time=>time>now);
+  if (next<0) return 100;
+  const fraction=(now-times[next-1])/(times[next]-times[next-1]);
+  return (next-1+fraction)/(times.length-1)*100;
+}
