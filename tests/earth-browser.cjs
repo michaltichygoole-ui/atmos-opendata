@@ -249,7 +249,7 @@ async function intercept(page) {
       const next = await browser.newPage({viewport:{width:1366,height:850},locale:'cs-CZ',
         serviceWorkers:'block',colorScheme:'dark'});
       const errors = [];
-      next.on('pageerror',error=>errors.push(String(error)));
+      next.on('pageerror',error=>errors.push(error.stack));
       await intercept(next);
       await interceptAtlas(next,true);
       await next.route('https://api.open-meteo.com/**',route=>route.fulfill({json:forecast}));
