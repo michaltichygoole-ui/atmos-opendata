@@ -211,6 +211,10 @@ function render() {
   el('current-card').hidden = !current;
   el('current-meta').textContent = t('model') + ' · ' + clock(current.time,true);
   el('map-weather').textContent = [value(current,'temperature_2m'),describe(current),cached ? t('cached') : clock(current.time,true)].join(' · ');
+  el('probe-point').textContent = [t('pointForecast'),value(current,'temperature_2m'),
+    ...['apparent_temperature','wind_speed_10m','wind_gusts_10m','wind_direction_10m','precipitation','relative_humidity_2m']
+      .filter(id=>Number.isFinite(current[id])).map(id=>t(measures[id][0])+' '+value(current,id)),
+    providers[forecast.source].name,clock(current.time,true),cached && t('cached')].filter(Boolean).join(' · ');
   if (current) {
     const nearest = forecast.hours.reduce((best,hour) => Math.abs(hour.time-current.time) < Math.abs(best.time-current.time) ? hour : best);
     const instant = {...current};
@@ -298,7 +302,7 @@ async function refresh() {
   compareResult = undefined;
   el('compare').disabled = false;
   el('compare-result').replaceChildren();
-  el('map-weather').textContent = t('loading');
+  el('map-weather').textContent = el('probe-point').textContent = t('loading');
   el('forecast').hidden = true;
   el('forecast-status').textContent = t('loading');
   showPlace();
@@ -327,7 +331,7 @@ async function refresh() {
       render();
     } else {
       el('forecast-status').textContent = t('unavailable');
-      el('map-weather').textContent = t('unavailable');
+      el('map-weather').textContent = el('probe-point').textContent = t('unavailable');
     }
   }
 }
@@ -373,11 +377,21 @@ document.addEventListener('keydown', event => {
 if (location.hash === '#detail') requestAnimationFrame(showSheet);
 
 const theme = el('theme');
-const storedTheme = readStorage('atmos-theme','system');
-if (storedTheme === 'light' || storedTheme === 'dark') document.documentElement.dataset.theme = storedTheme;
-theme.addEventListener('click',() => {
-  const root = document.documentElement;
-  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  root.dataset.theme = dark ? 'light' : 'dark';
-  writeStorage('atmos-theme',root.dataset.theme);
+const modes = ['system','light','dark'];
+let modeTheme = readStorage('atmos-theme','system');
+if (!modes.includes(modeTheme)) modeTheme='system';
+const osTheme=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const root=document.documentElement;
+  root.dataset.theme=modeTheme==='system' ? (osTheme.matches ? 'dark' : 'light') : modeTheme;
+  const label=t({system:'themeSystem',light:'themeLight',dark:'themeDark'}[modeTheme]);
+  theme.title=label;
+  theme.setAttribute('aria-label',label);
+}
+applyTheme();
+osTheme.addEventListener('change',applyTheme);
+theme.addEventListener('click',()=>{
+  modeTheme=modes[(modes.indexOf(modeTheme)+1)%modes.length];
+  writeStorage('atmos-theme',modeTheme);
+  applyTheme();
 });

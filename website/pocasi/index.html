@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="earth2.css">
 <link rel="stylesheet" href="liquid-glass.css">
 <link rel="stylesheet" href="outdoor.css">
+<link rel="stylesheet" href="next-generation.css">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <script defer src="vendor/leaflet.js"></script>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
@@ -34,6 +35,12 @@
     <div id="observation-images" aria-hidden="true"></div>
     <canvas id="wind-flow" aria-hidden="true"></canvas>
     <div id="radar-coverage" aria-hidden="true"></div>
+    <section id="weather-probe" aria-labelledby="probe-place" hidden>
+      <div class="probe-head"><strong id="probe-place"></strong><button id="probe-close" type="button" aria-label="Zavřít sondu" data-i18n-aria="closeProbe">×</button></div>
+      <p id="probe-grid" role="status"></p>
+      <p id="probe-point" role="status"></p>
+      <button id="probe-detail" type="button" data-i18n="openForecast">Předpověď</button>
+    </section>
     <div id="city-weather" aria-label="Počasí nad městy"></div>
     <div class="earth-tools">
       <div class="map-panel">
@@ -110,7 +117,7 @@
           <label id="atlas-satellite-control" hidden><span data-i18n="satelliteOpacity">Průhlednost satelitního doplnění</span><input id="atlas-satellite-opacity" type="range" min="0" max="100" value="65"></label>
           <label class="atlas-toggle"><input id="atlas-coverage" type="checkbox"><span data-i18n="coverageEnvelope">Orientační rozsah radaru</span></label>
           <label class="atlas-toggle"><input id="atlas-cities" type="checkbox" checked><span data-i18n="cityWeather">Počasí nad městy</span></label>
-          <label><span data-i18n="performance">Výkon</span><select id="atlas-performance"><option value="eco">ECO</option><option value="balanced" selected>BALANCED</option><option value="ultra">ULTRA</option></select></label>
+          <label><span data-i18n="performance">Výkon</span><select id="atlas-performance"><option value="auto" data-i18n="auto">Automaticky</option><option value="eco">Economy</option><option value="balanced" selected>Balanced</option><option value="ultra">High Definition</option></select></label>
           <label><span data-i18n="windSpeedControl">Rychlost proudnic</span><input id="atlas-flow-speed" type="range" min="50" max="200" value="100"></label>
           <label><span data-i18n="windTrailControl">Délka proudnic</span><input id="atlas-trail" type="range" min="65" max="95" value="87"></label>
           <label class="atlas-toggle"><input id="atlas-particles" type="checkbox" checked><span data-i18n="particles">Animace větru</span></label>

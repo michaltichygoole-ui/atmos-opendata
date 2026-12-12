@@ -14,6 +14,9 @@ const presets = {
   composerEveryday:{base:'temperature',overlay:'none',wind:true,cities:true},
   composerRain:{base:'rain',overlay:'cape',wind:false,cities:true},
   composerSynoptic:{base:'pressure',overlay:'cloud',wind:true,cities:false,isobars:true},
+  composerCoast:{base:'wave-height',overlay:'none',wind:false,cities:false},
+  composerHiking:{base:'gusts',overlay:'rain',wind:false,cities:true},
+  composerSolar:{base:'solar',overlay:'cloud',wind:false,cities:true},
   composerWinter:{base:'snow-cover',overlay:'snow',wind:false,cities:true},
   composerObservation:{base:'precip-now',overlay:'none',wind:false,cities:false},
   composerSatellite:{base:'viirs',overlay:'none',wind:false,cities:false},
@@ -101,6 +104,9 @@ export function layerLibrary(forecast, observations, portable, marine) {
   const changed = () => select.dispatchEvent(new Event('change'));
   const preferenceChanged = () => {preset.value='';changed();};
   overlay.addEventListener('change',()=>{preferred=overlay.value;preferenceChanged();});
+  opacity.addEventListener('input',()=>{
+    window.atmosMap?.setSupplementOpacity?.('overlay-',Number(opacity.value)/100);
+  });
   opacity.addEventListener('change',preferenceChanged);
   function apply(entry) {
     select.value = entry.base;

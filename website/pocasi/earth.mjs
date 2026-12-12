@@ -6,6 +6,26 @@ const map = window.atmosMap;
 let selected = window.atmosInitialPlace;
 element('map-place').textContent = selected.name || t('selected');
 
+const probe = element('weather-probe');
+function positionProbe() {
+  if (!map || !selected || probe.hidden) return;
+  const {x,y}=map.project(selected.latitude,selected.longitude);
+  const {clientWidth:width,clientHeight:height}=element('map');
+  const half=probe.offsetWidth/2+8;
+  probe.style.left=Math.max(half,Math.min(width-half,x))+'px';
+  probe.style.top=Math.max(probe.offsetHeight+55,Math.min(height-8,y))+'px';
+  probe.style.visibility=x<0||y<0||x>width||y>height?'hidden':'';
+}
+function closeProbe() {probe.hidden=true;}
+map?.on('move moveend resize',positionProbe);
+document.addEventListener('atmos:probe',()=>{
+  probe.hidden=false;
+  positionProbe();
+});
+element('probe-close').addEventListener('click',closeProbe);
+element('probe-detail').addEventListener('click',()=>document.querySelector('.open-forecast')?.click());
+document.addEventListener('keydown',event=>{if (event.key==='Escape' && element('detail').hidden) closeProbe();});
+
 function renderFavorites() {
   const select = element('favorites');
   const favorites = getFavorites();
@@ -18,14 +38,15 @@ function renderFavorites() {
 }
 function showSelection(event) {
   selected = event.detail;
-  element('map-place').textContent = selected.name || t('selected');
+  element('map-place').textContent = element('probe-place').textContent = selected.name || t('selected');
+  positionProbe();
   renderFavorites();
 }
 document.addEventListener('atmos:place', showSelection);
 document.addEventListener('atmos:place-name', showSelection);
 element('favorite').addEventListener('click', () => {
   if (!selected) return;
-  if (toggleFavorite(selected)) renderFavorites();
+  if (toggleFavorite(selected)) {renderFavorites();document.dispatchEvent(new Event('atmos:favorites'));}
   else element('action-status').textContent = t('storageError');
 });
 element('favorites').addEventListener('change', event => {

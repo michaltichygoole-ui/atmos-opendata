@@ -143,7 +143,10 @@ if (mapView) {
   if (document.fullscreenEnabled) mapView.addControl(new maplibregl.FullscreenControl({container:byId('map').parentElement}), 'top-right');
   mapView.touchZoomRotate.disableRotation();
   mapView.on('click', event => {
-    if (!mapView.outdoorPick?.(event)) selectPlace(event.lngLat.lat,event.lngLat.lng);
+    if (!mapView.outdoorPick?.(event)) {
+      selectPlace(event.lngLat.lat,event.lngLat.lng);
+      document.dispatchEvent(new Event('atmos:probe'));
+    }
   });
   let rasterRevision = 0;
   let rasterOpacity = .65;
@@ -157,18 +160,21 @@ if (mapView) {
     }
   }
   mapView.on('move',positionExternal);
-  new MutationObserver(()=>{
-    for (const id of ['base-land','base-water','base-roads','base-major-names','base-local-names','base-food','base-amenities']) {
-      const current = basemapStyle().layers.find(layer=>layer.id===id);
-      if (mapView.getLayer(id)) for (const [key,value] of Object.entries(current.paint)) mapView.setPaintProperty(id,key,value);
+  function refreshBasemap() {
+    for (const layer of basemapStyle().layers) {
+      if (mapView.getLayer(layer.id)) for (const [key,value] of Object.entries(layer.paint)) {
+        mapView.setPaintProperty(layer.id,key,value);
+      }
     }
-  }).observe(document.documentElement,{attributeFilter:['data-theme']});
+  }
+  new MutationObserver(refreshBasemap).observe(document.documentElement,{attributeFilter:['data-theme']});
   mapView.on('error',event=>{
     const area = event.sourceId?.replace(/^atlas-/,'');
     if (['canada','imerg','viirs'].includes(area)) document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:area}));
   });
   map = {
     select(lat, lon) {pin.setLngLat([lon, lat]); mapView.easeTo({center:[lon, Math.max(-85, Math.min(85, lat))], duration:180});},
+    quality(value) {mapView.setPixelRatio(Math.min(window.devicePixelRatio || 1,value==='eco' ? 1 : value==='ultra' ? 2 : 1.5));},
     zoom:() => mapView.getZoom(),
     setZoom:value=>mapView.setZoom(value),
     bounds() {
@@ -211,19 +217,28 @@ if (mapView) {
           };
           const prior = mapView.getSource(id);
           if (prior) {
-            if (options.type==='raster') prior.setTiles(options.tiles);
-            else prior.updateImage({url:options.url,coordinates:options.coordinates});
+            const previous = sources.get(id);
+            if (previous?.url!==tile.url || previous?.template!==tile.template) {
+              if (options.type==='raster') prior.setTiles(options.tiles);
+              else prior.updateImage({url:options.url,coordinates:options.coordinates});
+            }
             mapView.setPaintProperty(id,'raster-opacity',tile.fixedOpacity ?? rasterOpacity * (tile.opacityScale ?? 1));
           } else {
             mapView.addSource(id,options);
-            mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':120,'raster-opacity':tile.fixedOpacity ?? rasterOpacity * (tile.opacityScale ?? 1)}},'base-borders');
+            mapView.addLayer({id,source:id,type:'raster',paint:{'raster-fade-duration':matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160,'raster-resampling':tile.template && tile.area!=='viirs' ? 'nearest' : 'linear','raster-opacity':tile.fixedOpacity ?? rasterOpacity * (tile.opacityScale ?? 1)}},'base-shore');
           }
           sources.set(id,tile);
-          mapView.moveLayer(id,'base-borders');
+          mapView.moveLayer(id,'base-shore');
         }
       };
       if (mapView.getLayer('base-borders')) apply();
       else mapView.once('load',apply);
+    },
+    setSupplementOpacity(prefix,opacity) {
+      for (const [id,tile] of sources) if (tile.sourceKey?.startsWith(prefix) && mapView.getLayer(id)) {
+        sources.set(id,{...tile,fixedOpacity:opacity});
+        mapView.setPaintProperty(id,'raster-opacity',opacity);
+      }
     },
     setWeatherOpacity(opacity) {
       rasterOpacity = opacity;
@@ -241,7 +256,10 @@ if (mapView) {
     maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(mapView);
   marker = L.circleMarker([latitude, longitude], {radius:9, color:'#10212a', fillColor:'#46e2b9', fillOpacity:1}).addTo(mapView);
-  mapView.on('click', ({latlng}) => selectPlace(latlng.lat, latlng.lng));
+  mapView.on('click', ({latlng}) => {
+    selectPlace(latlng.lat,latlng.lng);
+    document.dispatchEvent(new Event('atmos:probe'));
+  });
   let weather = [];
   const WMSTiles = L.TileLayer.extend({getTileUrl(coords) {
     return this._url.replace('{bbox-epsg-3857}',xyzMercatorBBox(coords.x,coords.y,coords.z));
@@ -267,8 +285,14 @@ if (mapView) {
             attribution:tile.attribution}).on('tileerror',()=>document.dispatchEvent(new CustomEvent('atmos:observation-error',{detail:tile.area}))).addTo(mapView);
         }
         const [west,south,east,north] = tile.bounds;
-        return L.imageOverlay(tile.url,[[south,west],[north,east]],{opacity:tile.fixedOpacity ?? opacity * (tile.opacityScale ?? 1),interactive:false,atlasOpacityScale:tile.opacityScale,atlasFixedOpacity:tile.fixedOpacity}).addTo(mapView);
+        return L.imageOverlay(tile.url,[[south,west],[north,east]],{opacity:tile.fixedOpacity ?? opacity * (tile.opacityScale ?? 1),interactive:false,atlasOpacityScale:tile.opacityScale,atlasSourceKey:tile.sourceKey,atlasFixedOpacity:tile.fixedOpacity}).addTo(mapView);
       });
+    },
+    setSupplementOpacity(prefix,opacity) {
+      for (const overlay of weather) if (overlay.options.atlasSourceKey?.startsWith(prefix)) {
+        overlay.options.atlasFixedOpacity=opacity;
+        overlay.setOpacity(opacity);
+      }
     },
     setWeatherOpacity(opacity) {weather.forEach(overlay => overlay.setOpacity(overlay.options.atlasFixedOpacity ?? opacity * (overlay.options.atlasOpacityScale ?? 1)));},
   };

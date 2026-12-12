@@ -32,7 +32,7 @@ HOURS = 27
 GRID = {
     'world': (list(range(80,-81,-10)), list(range(-180,180,10)), [-180,-85.05112878,180,85.05112878], (512,512)),
     'europe': (list(range(60,41,-1)), list(range(-9,24)), [-9,42,23,60], (512,420)),
-    'czechia': ([i/4 for i in range(206,193,-1)], [i/4 for i in range(46,79)], [11.5,48.5,19.5,51.5], (420,300)),
+    'czechia': ([i/4 for i in range(206,193,-1)], [i/4 for i in range(46,79)], [11.5,48.5,19.5,51.5], (512,384)),
 }
 
 
@@ -138,6 +138,11 @@ def projected_centers(bounds, size):
     return longitude,y
 
 
+def regional_fade(edge, size):
+    weight = np.clip(edge / (min(size) * .14), 0, 1)
+    return weight * weight * (3 - 2 * weight)
+
+
 def finer_grid_mask(bounds, size, child_bounds, child_size):
     longitude, y = projected_centers(bounds,size)
     west,south,east,north = child_bounds
@@ -146,7 +151,7 @@ def finer_grid_mask(bounds, size, child_bounds, child_size):
     y_child = height*(mercator(north)-y)/(mercator(north)-mercator(south))
     edge = np.minimum(np.minimum(x_child,width-x_child),
                       np.minimum(y_child,height-y_child)[:,None])
-    return 1-np.clip(edge/22,0,1)
+    return 1-regional_fade(edge,child_size)
 
 
 def interpolate(grid, bounds, size, lats, lons, coastal=False):
@@ -269,8 +274,9 @@ def snapshots(stamps, rows, out, *, ocean=None, central=False, indices=None, enc
     metrics = {}
     version = created.strftime('%Y%m%dT%H%M%SZ')
     grids = {key: {'bounds':bounds,'spacing':lons[1]-lons[0],
-                   'lats':[lats[0],lats[-1]],'lons':[lons[0],lons[-1]],'width':len(lons),'height':len(lats)}
-             for key,(lats,lons,bounds,_) in GRID.items()}
+                   'lats':[lats[0],lats[-1]],'lons':[lons[0],lons[-1]],'width':len(lons),'height':len(lats),
+                   'textureSize':size}
+             for key,(lats,lons,bounds,size) in GRID.items()}
     manifest = {'version':version,'created':created.isoformat(),'model':'ECMWF IFS 0.25° · Open-Meteo',
                 'regions':grids,'timelineVersion':2,'times':[stamp(stamps[i]) for i in indices], 'layers':list(LAYERS),'cityWeather':True,'isobars':True}
     with tempfile.TemporaryDirectory(dir=out) as staging:
@@ -280,8 +286,8 @@ def snapshots(stamps, rows, out, *, ocean=None, central=False, indices=None, enc
             raw = np.array([[rows[lat,lon] for lon in lons] for lat in lats])
             width,height = size
             yy,xx = np.ogrid[:height,:width]
-            fade = 230 if area == 'world' else 255 * np.minimum(1,np.minimum(
-                np.minimum(xx,width-1-xx),np.minimum(yy,height-1-yy))/22)
+            fade = 230 if area == 'world' else 255 * regional_fade(np.minimum(
+                np.minimum(xx+.5,width-xx-.5),np.minimum(yy+.5,height-yy-.5)),size)
             child = GRID.get(next_area.get(area))
             mask = finer_grid_mask(bounds,size,child[2],child[3]) if child else None
             for frame, index in enumerate(indices):

@@ -61,12 +61,24 @@ async function xml(url) {
   return doc;
 }
 
-export function imageReady(url) {
+export function imageReady(url, signal) {
   return new Promise((resolve,reject) => {
+    if (signal?.aborted) {reject(signal.reason);return;}
     const image = new Image();
-    const timer = setTimeout(()=>{image.src=''; reject(new Error('Observation timeout'));},8500);
-    image.onload=()=>{clearTimeout(timer);resolve();};
-    image.onerror=()=>{clearTimeout(timer);reject(new Error('Observation unavailable'));};
+    const timer = setTimeout(()=>finish(new Error('Image timeout')),8500);
+    const abort = ()=>finish(signal.reason);
+    function finish(error) {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort',abort);
+      image.onload=image.onerror=null;
+      if (error) {
+        image.removeAttribute('src');
+        reject(error);
+      } else resolve();
+    }
+    image.onload=()=>finish();
+    image.onerror=()=>finish(new Error('Image unavailable'));
+    signal?.addEventListener('abort',abort,{once:true});
     image.src=url;
   });
 }

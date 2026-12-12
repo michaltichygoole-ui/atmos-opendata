@@ -1,7 +1,7 @@
-const shell = 'atmos-earth-shell-v10';
+const shell = 'atmos-earth-shell-v11';
 const scope = new URL(self.registration.scope);
 const assets = ['./', '../style.css', 'weather.css', 'earth2.css', 'liquid-glass.css', 'layer-library.mjs', 'basemap.mjs', 'city-weather.mjs', 'observations.mjs', 'weather.mjs', 'forecast.mjs', 'dashboard.mjs',
-  'weather-products.mjs', 'products.mjs', 'atlas-config.json', 'freshness.mjs', 'marine-config.json', 'atlas.mjs', 'atlas-data.mjs', 'atlas-wind.mjs', 'i18n.mjs', 'units.mjs', 'favorites.mjs', 'earth.mjs', 'outdoor.css', 'outdoor.mjs', 'outdoor-strings.mjs', 'outdoor-weather.mjs',
+  'weather-products.mjs', 'products.mjs', 'atlas-config.json', 'freshness.mjs', 'marine-config.json', 'atlas.mjs', 'atlas-data.mjs', 'atlas-wind.mjs', 'i18n.mjs', 'units.mjs', 'favorites.mjs', 'earth.mjs', 'outdoor.css', 'next-generation.css', 'outdoor.mjs', 'outdoor-strings.mjs', 'outdoor-weather.mjs',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/leaflet.css', 'vendor/leaflet.js',
   'vendor/maplibre/maplibre-gl.css', 'vendor/maplibre/maplibre-gl.js'];
 const outdoorCache = 'atmos-outdoor-visited-v1';

@@ -1,0 +1,65 @@
+:root {
+  --control-surface:#132b3b;
+  --control-active:#18544e;
+  --control-active-text:#ebfff8;
+  --map-focus:#83d9ff;
+  --track-past:#71899c;
+  --track-future:#4aadac;
+  --probe-surface:#132739ee;
+}
+:root[data-theme=light] {
+  --chrome:#f4f8fbed;
+  --chrome-line:#849fb470;
+  --chrome-text:#19334a;
+  --chrome-muted:#3b536d;
+  --chrome-accent:#075f66;
+  --glass-depth:0 10px 24px #29486029;
+  --control-surface:#e6eef5;
+  --control-active:#cce9e7;
+  --control-active-text:#104c51;
+  --map-focus:#0079ac;
+  --track-past:#7d95aa;
+  --track-future:#16817c;
+  --probe-surface:#f5fafcf3;
+}
+:root[data-theme=dark] {color-scheme:dark}
+.earth-tools .map-panel :is(input,button,select), .atlas-layers :is(button,input,select),
+.atlas-panel :is(button,select), header .open-forecast, #outdoor-detail :is(button,select) {
+  background:var(--control-surface);
+  color:var(--chrome-text);
+  border-color:var(--chrome-line);
+}
+.atlas-chips button[aria-pressed=true], #outdoor-mode[aria-pressed=true] {
+  background:var(--control-active);color:var(--control-active-text);border-color:var(--chrome-accent);
+}
+:is(button,a,input,select,summary):focus-visible {outline:2px solid var(--map-focus);outline-offset:2px}
+.atlas-timeline input.has-time {
+  background:linear-gradient(to right,var(--track-past) 0 var(--now),var(--track-future) var(--now) 100%) center / 100% 4px no-repeat;
+  accent-color:var(--map-focus);
+}
+#atlas-valid[data-requested]::after {content:" → " attr(data-requested);opacity:.8}
+#weather-probe {
+  position:absolute;z-index:3;transform:translate(-50%,calc(-100% - 13px));
+  width:min(268px,calc(100% - 32px));padding:.58rem .72rem;
+  color:var(--chrome-text);background:var(--probe-surface);
+  border:1px solid var(--chrome-line);border-radius:1rem;
+  box-shadow:var(--glass-depth);
+}
+#weather-probe p {font-size:.77rem;line-height:1.42;margin:.25rem 0;color:var(--chrome-muted)}
+#weather-probe p:empty {display:none}
+#probe-grid:not(:empty) {font-weight:650;color:var(--chrome-accent)}
+.probe-head {display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+#weather-probe button {background:var(--control-surface);color:var(--chrome-text);padding:.25rem .5rem;min-height:32px}
+#probe-detail {font-size:.76rem}
+#probe-close {font-size:1.03rem}
+.earth-links button,.atlas-chips button {transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+@media (max-width:900px) {
+  :root {--glass-filter:none}
+  #atlas-valid[data-requested]::after {display:block}
+}
+@media (prefers-reduced-motion:reduce) {
+  .earth-links button,.atlas-chips button {transition:none}
+}
+
+.atlas-panel.atlas-basemap-only:not(:has(#atlas-status:not(:empty))) {display:none}
+#observation-images img {image-rendering:pixelated}

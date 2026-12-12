@@ -1,3 +1,4 @@
+import {getFavorites} from './favorites.mjs';
 import {conditionKey,getJSON} from './forecast.mjs';
 import {locale,t,language} from './i18n.mjs';
 import {formatMeasure,readStorage,writeStorage} from './units.mjs';
@@ -10,6 +11,15 @@ const count = {eco:14,balanced:29,ultra:44};
 const frames = new Map();
 let cities, frame, data, generation = 0, pending, request, selectedFrame, unitRevision=0;
 const labels = new Map();
+let priorityData;
+function prioritizeCities() {
+  const favorites = getFavorites();
+  if (!data || !favorites.length) {priorityData=data;return;}
+  const ranks=new Set(data.filter(([, , ,lat,lon])=>favorites.some(place=>
+    Math.abs(place.latitude-lat)<.026 && Math.abs(place.longitude-lon)<.026)).map(row=>row[0]));
+  priorityData=data.slice().sort((a,b)=>Number(ranks.has(b[0]))-Number(ranks.has(a[0])));
+}
+document.addEventListener('atmos:favorites',()=>{prioritizeCities();schedule();});
 toggle.checked = readStorage('atmos-city-weather',true)!==false;
 layer.setAttribute('aria-label',t('cityWeather'));
 
@@ -54,7 +64,7 @@ function apply() {
   const width = layer.clientWidth,height = layer.clientHeight;
   const boxes = [];
   const visible = new Set();
-  for (const [i,name,local,lat,lon,minZoom,values] of data) {
+  for (const [i,name,local,lat,lon,minZoom,values] of priorityData ?? data) {
     if (zoom+.4 < minZoom || !values || lat<bounds[1] || lat>bounds[3]) continue;
     const wrapped = lon+360*Math.round(((bounds[0]+bounds[2])/2-lon)/360);
     if (wrapped<bounds[0] || wrapped>bounds[2]) continue;
@@ -139,6 +149,7 @@ async function load(detail) {
     if (generation!==latest) return;
     frame=detail;
     data=values;
+    prioritizeCities();
   } catch {if (generation===latest) {selectionKey=null;frame=null;data=null;}}
   schedule();
 }
