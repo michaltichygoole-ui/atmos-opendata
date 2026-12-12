@@ -68,7 +68,7 @@ const quality = () => performance.value === 'auto' ? automaticQuality({
 const setMapQuality = () => map?.quality?.(quality());
 setMapQuality();
 window.addEventListener('resize',setMapQuality);
-const flowSettings = () => ({quality:quality(), adaptive:performance.value==='auto',
+const flowSettings = () => ({quality:quality(), adaptive:['auto','balanced'].includes(performance.value),
   speed:Number($('flow-speed').value)/100,trail:Number($('trail').value)/100});
 const isMarine = id => manifest?.marine?.layers.includes(id) ?? false;
 const selectedAreas = () => isMarine(layer.value) ? ['world'] : areasAtZoom(map.zoom() + (quality()==='eco' ? -1.5 : quality()==='ultra' ? .6 : 0),map.bounds(),manifest.regions);

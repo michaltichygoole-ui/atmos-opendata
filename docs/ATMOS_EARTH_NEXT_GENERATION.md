@@ -29,17 +29,19 @@ Větší textury a plynulejší přechod přes okraj regionu zlepšují čitelno
 
 ## Provoz a měření
 
-- Výchozí Balanced používá maximálně 1,5násobek poměru pixelů pro klientský canvas. Economy má limit 1, High Definition 2. Automatic omezuje kvalitu při šetření dat, nízké paměti nebo malém počtu jader. V automatice může průběžně klesnout i hustota částic.
+- Výchozí Balanced používá maximálně 1,5násobek poměru pixelů pro klientský canvas. Economy má limit 1, High Definition 2. Automatic omezuje kvalitu při šetření dat, nízké paměti nebo malém počtu jader. V režimech Automatic a Balanced může průběžně klesnout hustota částic a rozlišení jejich canvasu.
 - Regenerace ze zaznamenaných vstupů ECMWF a Marine vytvořila 9 snímků, atlas a základní web o **101 498 377 B (96,8 MiB)**. V tomto měření měla komprese a tvorba vrstev 163 s, maximum RSS bylo asi 88 MiB a počet všech živých požadavků na meteorologická API byl **0**, protože šlo o přehrání již uložených vstupů. Přímé provozní sběry mají proměnlivou latenci.
 - Český Outdoor přidává přibližně **47,1 MiB** obsahu plus manifesty. Stávající interní rozpočet atlasu je **120 MiB** a celého distribuovaného webu **700 MiB**. GitHub Pages omezuje velikost na 1 GB a uvádí měkkou hranici 100 GB měsíčního přenosu. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+- Z reprezentativního snímku běhu se zaznamenanými vstupy měl globální rastr teploty **60 184 B**, Evropa **26 832 B** a Česko **13 022 B**. Součet tří plných textur je přibližně **98 KiB** bez podkladu, manifestu, bodové předpovědi a větrných vektorů. U větru byly stejné textury dohromady přibližně **228 KiB**.
+- Při srovnávací sérii záběrů na cloudovém Chromium se modelová legenda nebo ovládání mapy zobrazily za **2,36–4,51 s** a radar za **3,78–5,37 s**. Během záběrů vyšlo přibližně **2–45 FPS** podle velikosti, vrstvy a současného zatížení softwarového WebGL. Přenosy po prvním požadavku sdílely cache testovacího prostředníka. Tato série není izolovaným měřením studené a teplé cache ani důkazem dosažení cíle 30/60 FPS.
 - Při kliknutí na sondu se využije existující načítání bodového detailu. Mřížka se stahuje ze statického webu. Barevné, motivové a jednotkové varianty nepřidávají nové generace souborů. Pohyb kurzoru nespouští bodové API.
 - Požadavky na Open-Meteo podléhají podmínkám bezplatného nekomerčního použití. Podklad má atribuci OpenStreetMap a OpenFreeMap. [Datové zdroje a licence](DATA_SOURCES.md)
 
 ## Ověření
 
-- Python, Node a Playwright. Datová sada testuje masky, časové intervaly, režim kvality, zachování dat a verze manifestů. Nový test v prohlížeči zadrží regionální podklad, ověří okamžitý globální snímek, přepnutí motivu bez změny času a oddělené řádky sondy. Základní test nadále pokrývá radar, kombinace vrstev, oblíbená místa, 14denní detail, zastaralé Teď, výpadek a Leaflet.
+- Python, Node a Playwright. Datová sada testuje masky, časové intervaly, režim kvality, zachování dat a verze manifestů. Prošlo 25 testů Pythonu a 29 testů Node. Nový test v prohlížeči zadrží regionální podklad, ověří okamžitý globální snímek, přepnutí motivu bez změny času a oddělené řádky sondy. Základní test nadále pokrývá radar, kombinace vrstev, oblíbená místa, 14denní detail, zastaralé Teď, výpadek a Leaflet.
 - Záznamy obrazovky jsou z Chromium se skutečnými zveřejněnými zdroji pro podklad i meteorologická data. Proxy v testu slouží k ověření HTTPS a k opakování požadavků ze stejné sady. Měření na softwarovém WebGL má větší rozptyl a nepředstavuje rychlost fyzického telefonu nebo počítače.
-- Srovnání světlého a tmavého režimu před a po. [Snímky rozhraní](screenshots/next-generation/comparison.jpg)
+- Pořízeny záběry na 1920 × 1080, 1366 × 768, 820 × 1180, 390 × 844 při DPR 1 i 2 a 844 × 390. Srovnání světlého a tmavého režimu před a po. [Snímky rozhraní](screenshots/next-generation/comparison.jpg)
 
 ## Rozsah této etapy
 

@@ -29,11 +29,12 @@ export function windAnimation(canvas,map) {
       }
     }
     pacing=now;
-    if (now-previous < (settings.quality==='eco' ? 50 : settings.quality==='ultra' ? 16 : 26)) return;
+    const constrained=settings.adaptive && budget<.6;
+    if (now-previous < (constrained || settings.quality==='eco' ? 50 : settings.quality==='ultra' ? 16 : 26)) return;
     previous = now;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    const scale= Math.min(devicePixelRatio || 1,settings.quality==='ultra' ? (budget<.6 ? 1.25 : 2) : settings.quality==='eco' ? 1 : 1.5);
+    const scale=Math.min(devicePixelRatio || 1,constrained ? .8 : settings.quality==='ultra' ? 2 : settings.quality==='eco' ? 1 : 1.5);
     const pixelWidth=Math.round(width*scale), pixelHeight=Math.round(height*scale);
     if (pixelWidth!==canvas.width || pixelHeight!==canvas.height || ratio!==scale) {
       canvas.width=pixelWidth;
