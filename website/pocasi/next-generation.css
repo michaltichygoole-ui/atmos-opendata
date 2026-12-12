@@ -34,8 +34,21 @@
 }
 :is(button,a,input,select,summary):focus-visible {outline:2px solid var(--map-focus);outline-offset:2px}
 .atlas-timeline input.has-time {
-  background:linear-gradient(to right,var(--track-past) 0 var(--now),var(--track-future) var(--now) 100%) center / 100% 4px no-repeat;
-  accent-color:var(--map-focus);
+  --timeline-track:linear-gradient(to right,var(--track-past) 0 var(--now),var(--track-future) var(--now) 100%);
+  appearance:none;background:none;cursor:pointer;min-height:28px;
+}
+.atlas-timeline input.has-time::-webkit-slider-runnable-track {
+  height:5px;border-radius:4px;background:var(--timeline-track);
+}
+.atlas-timeline input.has-time::-moz-range-track {
+  height:5px;border-radius:4px;background:var(--timeline-track);
+}
+.atlas-timeline input.has-time::-webkit-slider-thumb {
+  appearance:none;width:15px;height:15px;border-radius:50%;margin-top:-5px;
+  background:var(--map-focus);border:1px solid var(--chrome);
+}
+.atlas-timeline input.has-time::-moz-range-thumb {
+  width:14px;height:14px;border-radius:50%;background:var(--map-focus);border:1px solid var(--chrome);
 }
 #atlas-valid[data-requested]::after {content:" → " attr(data-requested);opacity:.8}
 #weather-probe {
